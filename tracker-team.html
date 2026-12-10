@@ -1,0 +1,3008 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NOP Malang — Live Site & GPS Team Tracker</title>
+
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --bg-panel: rgba(15, 23, 42, 0.94);
+      --bg-card: #1e293b;
+      --border-subtle: rgba(148, 163, 184, 0.22);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-blue: #38bdf8;
+      --accent-indigo: #6366f1;
+      --status-down: #ef4444;
+      --status-mf: #f59e0b;
+      --status-normal: #10b981;
+      --pic-online: #22c55e;
+      --pic-offline: #ef4444;
+      --shadow-lg: 0 12px 28px rgba(2, 6, 23, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* TOP HEADER BAR */
+    .topbar {
+      height: 58px;
+      background: linear-gradient(90deg, #0b1120 0%, #162033 100%);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 1100;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #22c55e, #15803d);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 13px;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(34, 197, 94, 0.35);
+      flex-shrink: 0;
+    }
+
+    .brand-title h1 {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-title p {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    /* KPI PILLS IN HEADER */
+    .kpi-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .kpi-strip::-webkit-scrollbar { display: none; }
+
+    .kpi-pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border-subtle);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .kpi-pill:hover {
+      border-color: var(--accent-blue);
+      transform: translateY(-1px);
+    }
+    .kpi-pill.active-filter {
+      border-color: var(--accent-blue);
+      background: rgba(56, 189, 248, 0.18);
+    }
+    .kpi-pill.active-offline-filter {
+      border-color: #ef4444;
+      background: rgba(239, 68, 68, 0.22);
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot-down { background: var(--status-down); box-shadow: 0 0 8px var(--status-down); }
+    .dot-mf { background: var(--status-mf); box-shadow: 0 0 8px var(--status-mf); }
+    .dot-normal { background: var(--status-normal); }
+    .dot-pic { background: var(--pic-online); box-shadow: 0 0 8px var(--pic-online); }
+    .dot-offline { background: var(--pic-offline); box-shadow: 0 0 8px var(--pic-offline); }
+
+    .kpi-val {
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    /* RIGHT HEADER ACTIONS */
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .sync-badge {
+      font-size: 11px;
+      color: var(--text-muted);
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid var(--border-subtle);
+      padding: 5px 9px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pulse-live {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+      animation: blink 1.8s infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+
+    .btn {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn:hover {
+      background: #283548;
+      border-color: var(--accent-blue);
+    }
+    .btn-primary {
+      background: #16a34a;
+      border-color: #4ade80;
+      color: #fff;
+    }
+    .btn-primary:hover {
+      background: #15803d;
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.32);
+    }
+
+    /* MAIN WORKSPACE */
+    .workspace {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      height: calc(100vh - 58px);
+      overflow: hidden;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      background: #e5e7eb;
+    }
+
+    /* FLOATING FILTER BAR */
+    .filter-dock {
+      position: absolute;
+      top: 12px;
+      left: 54px;
+      right: 355px;
+      z-index: 1000;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .filter-card {
+      pointer-events: auto;
+      background: var(--bg-panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .filter-card input,
+    .filter-card select {
+      background: #0f172a;
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 5px 9px;
+      font-size: 12px;
+      outline: none;
+    }
+    .filter-card input:focus,
+    .filter-card select:focus {
+      border-color: var(--accent-blue);
+    }
+    .filter-card input {
+      width: 210px;
+    }
+
+    .toggle-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 7px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid var(--border-subtle);
+      cursor: pointer;
+      user-select: none;
+      color: var(--text-muted);
+      transition: all 0.15s ease;
+    }
+    .toggle-chip input {
+      display: none;
+    }
+    .toggle-chip.checked {
+      color: var(--text-main);
+      border-color: var(--accent-blue);
+      background: rgba(56, 189, 248, 0.16);
+    }
+
+    /* RIGHT SIDEBAR: GPS TEAM & ROUTE TRACKER (DEFAULT COLLAPSED) */
+    .side-drawer {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      bottom: 12px;
+      width: 340px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      box-shadow: var(--shadow-lg);
+      z-index: 1050;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform 0.25s ease;
+    }
+
+    .side-drawer.collapsed {
+      transform: translateX(calc(100% + 24px));
+    }
+
+    .drawer-header {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(15, 23, 42, 0.75);
+    }
+
+    .drawer-header h2 {
+      font-size: 13.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .route-controls {
+      padding: 10px 12px;
+      background: rgba(30, 41, 59, 0.55);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      position: relative;
+    }
+
+    .route-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .route-row input[type="date"],
+    .route-row select {
+      flex: 1;
+      background: #0f172a;
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-size: 11.5px;
+    }
+
+    /* MULTI-SELECT PIC DROPDOWN */
+    .multi-select-box {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .multi-select-trigger {
+      width: 100%;
+      background: #0f172a;
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 5px 9px;
+      font-size: 11.5px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      text-align: left;
+    }
+    .multi-select-trigger:hover {
+      border-color: var(--accent-blue);
+    }
+    .multi-select-trigger span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .multi-select-panel {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px);
+      right: 0;
+      width: 295px;
+      max-height: 290px;
+      background: #0f172a;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 9px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
+      z-index: 1200;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .multi-select-panel.open {
+      display: flex;
+    }
+
+    .ms-search-bar {
+      padding: 7px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: #162033;
+    }
+
+    .ms-search-bar input {
+      width: 100%;
+      background: #0f172a;
+      color: #fff;
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 11.5px;
+      outline: none;
+    }
+
+    .ms-bulk-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .ms-bulk-btn {
+      flex: 1;
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid var(--border-subtle);
+      border-radius: 5px;
+      padding: 3px 6px;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .ms-bulk-btn:hover {
+      border-color: var(--accent-blue);
+      color: #38bdf8;
+    }
+
+    .ms-options-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px;
+    }
+    .ms-options-list::-webkit-scrollbar { width: 5px; }
+    .ms-options-list::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 99px;
+    }
+
+    .ms-option-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 11.5px;
+      color: #f1f5f9;
+      user-select: none;
+    }
+    .ms-option-item:hover {
+      background: rgba(56, 189, 248, 0.14);
+    }
+    .ms-option-item input[type="checkbox"] {
+      accent-color: #22c55e;
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .ms-option-text {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ms-status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .pic-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .pic-list::-webkit-scrollbar { width: 5px; }
+    .pic-list::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 99px;
+    }
+
+    .pic-item-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .pic-card {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .pic-card:hover {
+      border-color: var(--pic-online);
+      background: rgba(30, 41, 59, 1);
+    }
+    .pic-card.selected-pic {
+      border-color: #4ade80;
+      background: rgba(34, 197, 94, 0.14);
+    }
+    .pic-card.offline-card {
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    .pic-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+
+    .pic-card-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #f8fafc;
+    }
+
+    .pic-cluster-badge {
+      font-size: 10.5px;
+      font-weight: 500;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.2);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.38);
+      white-space: nowrap;
+    }
+    .pic-cluster-badge.offline-badge {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    .pic-card-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.48;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .pic-address-line {
+      color: #cbd5e1;
+      font-size: 10.8px;
+      line-height: 1.38;
+      word-break: break-word;
+    }
+
+    .pic-below-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 2px;
+    }
+
+    .pic-below-actions .mini-btn {
+      flex: 1;
+      justify-content: center;
+      padding: 5px 8px;
+      background: rgba(15, 23, 42, 0.92);
+    }
+
+    .mini-btn {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+      background: #0f172a;
+      color: #e2e8f0;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+    .mini-btn:hover {
+      border-color: var(--pic-online);
+      color: #86efac;
+      background: rgba(30, 41, 59, 0.95);
+    }
+
+    /* BOTTOM LEGEND (DEFAULT HIDDEN) */
+    .map-legend {
+      position: absolute;
+      bottom: 16px;
+      left: 14px;
+      z-index: 1000;
+      background: var(--bg-panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 11px;
+      display: none;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: var(--shadow-lg);
+    }
+    .map-legend.visible {
+      display: flex;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #cbd5e1;
+    }
+
+    /* ============================================================
+       CUSTOM PIC MARKER — 4 STATUS VISUAL
+       ============================================================ */
+    .pic-marker-container {
+      background: transparent !important;
+      border: none !important;
+    }
+
+    .pic-marker-wrapper {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+    }
+
+    .pic-name-label {
+      background: #000000;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 400;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+      margin-bottom: 4px;
+      letter-spacing: 0.15px;
+      text-align: center;
+      line-height: 1.3;
+    }
+
+    .pic-name-label .pic-sub-cluster {
+      display: block;
+      font-size: 9.5px;
+      font-weight: 400;
+      color: #ffffff;
+      opacity: 0.92;
+    }
+
+    .pic-pin-head {
+      width: 30px;
+      height: 30px;
+      border-radius: 50% 50% 50% 0;
+      border: 2px solid #ffffff;
+      transform: rotate(-45deg);
+      display: grid;
+      place-items: center;
+      position: relative;
+      z-index: 2;
+    }
+
+    .pic-pin-head span {
+      transform: rotate(45deg);
+      font-size: 11px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    /* 1. Sudah Check-In & Online: Hijau menyala + bergerak mengembang */
+    .pic-pin-head.state-checkin-online {
+      background: radial-gradient(circle at 30% 30%, #4ade80, #16a34a);
+      box-shadow: 0 0 12px #22c55e, 0 0 24px rgba(34, 197, 94, 0.85);
+      animation: glowPulseGreen 1.7s ease-in-out infinite;
+    }
+
+    /* 2. Belum Check-In & Online: Hijau tapi gak gerak */
+    .pic-pin-head.state-nocheckin-online {
+      background: #16a34a;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    /* 3. Sudah Check-In & Offline: Merah menyala tidak bergerak */
+    .pic-pin-head.state-checkin-offline {
+      background: radial-gradient(circle at 30% 30%, #f87171, #dc2626);
+      box-shadow: 0 0 13px #ef4444, 0 0 26px rgba(239, 68, 68, 0.9);
+    }
+
+    /* 4. Belum Check-In & Offline: Merah menyala + bergerak mengembang */
+    .pic-pin-head.state-nocheckin-offline {
+      background: radial-gradient(circle at 30% 30%, #f87171, #dc2626);
+      box-shadow: 0 0 13px #ef4444, 0 0 26px rgba(239, 68, 68, 0.9);
+      animation: glowPulseRed 1.6s ease-in-out infinite;
+    }
+
+    .pic-pin-wave {
+      position: absolute;
+      bottom: -6px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      z-index: 1;
+      pointer-events: none;
+    }
+    .pic-pin-wave.wave-green {
+      background: rgba(34, 197, 94, 0.5);
+      border: 2px solid #4ade80;
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.8);
+      animation: rippleExpand 1.7s ease-out infinite;
+    }
+    .pic-pin-wave.wave-red {
+      background: rgba(239, 68, 68, 0.5);
+      border: 2px solid #f87171;
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.85);
+      animation: rippleExpand 1.6s ease-out infinite;
+    }
+
+    .pic-pin-static-glow {
+      position: absolute;
+      bottom: -6px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(239, 68, 68, 0.42);
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.95);
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    @keyframes rippleExpand {
+      0% { transform: scale(0.75); opacity: 0.95; }
+      100% { transform: scale(2.85); opacity: 0; }
+    }
+
+    @keyframes glowPulseGreen {
+      0%, 100% { filter: brightness(1); transform: rotate(-45deg) scale(1); }
+      50% { filter: brightness(1.25); transform: rotate(-45deg) scale(1.1); }
+    }
+
+    @keyframes glowPulseRed {
+      0%, 100% { filter: brightness(1); transform: rotate(-45deg) scale(1); }
+      50% { filter: brightness(1.25); transform: rotate(-45deg) scale(1.1); }
+    }
+
+    /* LEAFLET POPUP DARK THEME */
+    .leaflet-popup-content-wrapper,
+    .leaflet-popup-tip {
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      box-shadow: var(--shadow-lg);
+    }
+    .leaflet-popup-content {
+      margin: 11px 13px;
+      font-size: 12px;
+      line-height: 1.45;
+      min-width: 230px;
+    }
+    .popup-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: #38bdf8;
+    }
+    .popup-badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 10.5px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .badge-down { background: rgba(239, 68, 68, 0.25); color: #fca5a5; border: 1px solid #ef4444; }
+    .badge-mf { background: rgba(245, 158, 11, 0.25); color: #fcd34d; border: 1px solid #f59e0b; }
+    .badge-normal { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; border: 1px solid #10b981; }
+    .badge-pic { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border: 1px solid #38bdf8; }
+    .badge-warn { background: rgba(245, 158, 11, 0.2); color: #fde68a; border: 1px solid #f59e0b; }
+
+    .popup-grid {
+      display: grid;
+      grid-template-columns: 92px 1fr;
+      gap: 3px 6px;
+      margin-top: 5px;
+      font-size: 11.5px;
+    }
+    .popup-grid span:nth-child(odd) {
+      color: #94a3b8;
+    }
+    .popup-grid span:nth-child(even) {
+      color: #f1f5f9;
+      font-weight: 500;
+    }
+
+    /* CONFIG MODAL */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(4px);
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-box {
+      background: #1e293b;
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 480px;
+      padding: 18px;
+      box-shadow: var(--shadow-lg);
+    }
+    .modal-box h3 {
+      font-size: 15px;
+      margin-bottom: 8px;
+    }
+    .modal-box p {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+    .modal-box input {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: #0f172a;
+      color: #fff;
+      font-size: 12.5px;
+      margin-bottom: 12px;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    @media (max-width: 900px) {
+      .filter-dock {
+        right: 12px;
+      }
+      .side-drawer {
+        width: 300px;
+        top: auto;
+        height: 54%;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP NAVIGATION & KPI STRIP -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">GPS</div>
+      <div class="brand-title">
+        <h1>NOP Malang — Tracker Team</h1>
+        <p id="subtitleInfo">Memuat data site & GPS team...</p>
+      </div>
+    </div>
+
+    <div class="kpi-strip">
+      <div class="kpi-pill" id="kpiAll" title="Reset Filter Wilayah & Cluster">
+        <span>Total Site:</span>
+        <span class="kpi-val" id="countTotal">0</span>
+      </div>
+      <div class="kpi-pill" id="kpiPicToggle" title="Buka/Tutup Panel GPS Team">
+        <span class="dot dot-pic"></span>
+        <span>PIC GPS:</span>
+        <span class="kpi-val" id="countPic" style="color:#86efac;">0</span>
+      </div>
+      <div class="kpi-pill" id="kpiOffline" title="Filter Team Offline (> 20 menit tidak update timestamp)">
+        <span class="dot dot-offline"></span>
+        <span>Offline:</span>
+        <span class="kpi-val" id="countOffline" style="color:#fca5a5;">0</span>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div class="sync-badge" title="Auto refresh setiap 30 detik">
+        <span class="pulse-live"></span>
+        <span id="lastSyncText">Sync: -</span>
+      </div>
+      <button class="btn" id="btnRefreshNow" title="Refresh Data Sekarang">↻ Refresh</button>
+      <button class="btn" id="btnToggleDrawer" title="Panel Team GPS">👥 Team</button>
+      <button class="btn" id="btnOpenConfig" title="Atur URL Web App GAS Tracker Map">⚙️</button>
+    </div>
+  </header>
+
+  <!-- MAIN MAP WORKSPACE -->
+  <main class="workspace">
+    <div id="map"></div>
+
+    <!-- FLOATING FILTER & LAYER CONTROLS -->
+    <div class="filter-dock">
+      <div class="filter-card">
+        <input
+          type="text"
+          id="searchInput"
+          placeholder="Cari Site ID, Nama Site, Kecamatan, PIC..."
+        />
+        <select id="kabupatenFilter" title="Filter Kabupaten Site">
+          <option value="ALL">Semua Kabupaten</option>
+        </select>
+        <select id="clusterFilter" title="Filter Cluster PIC (dari sheet GPS Team kolom Cluster)">
+          <option value="ALL">Semua Cluster PIC</option>
+        </select>
+      </div>
+
+      <div class="filter-card">
+        <label class="toggle-chip checked" id="lblToggleNormal">
+          <input type="checkbox" id="chkShowNormal" checked />
+          <span>● Site Normal</span>
+        </label>
+        <label class="toggle-chip checked" id="lblTogglePic">
+          <input type="checkbox" id="chkShowPic" checked />
+          <span>📍 Marker PIC</span>
+        </label>
+        <label class="toggle-chip checked" id="lblTogglePicLabel">
+          <input type="checkbox" id="chkShowPicLabel" checked />
+          <span>🏷️ Nama PIC</span>
+        </label>
+        <label class="toggle-chip" id="lblToggleLegend">
+          <input type="checkbox" id="chkShowLegend" />
+          <span>ℹ️ Legenda</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- RIGHT DRAWER: LIVE GPS PIC & ROUTE HISTORY (HIDDEN BY DEFAULT) -->
+    <aside class="side-drawer collapsed" id="sideDrawer">
+      <div class="drawer-header">
+        <h2>📍 GPS Team & Riwayat Rute</h2>
+        <button class="btn" id="btnCloseDrawer" style="padding:3px 8px;">✕</button>
+      </div>
+
+      <div class="route-controls">
+        <div style="font-size:11px; color:#94a3b8; font-weight:600;">
+          Pilih PIC & Jejak Pergerakan (Tab <code>Log_PIC</code>)
+        </div>
+        <div class="route-row">
+          <input type="date" id="routeDateInput" style="max-width: 122px;" />
+          <div class="multi-select-box" id="picMultiSelectWrapper">
+            <button type="button" class="multi-select-trigger" id="picMultiSelectBtn">
+              <span id="picMultiSelectLabel">Semua PIC (0)</span>
+              <span>▾</span>
+            </button>
+            <div class="multi-select-panel" id="picMultiSelectPanel">
+              <div class="ms-search-bar">
+                <input type="text" id="msSearchInput" placeholder="Cari & centang nama PIC..." />
+                <div class="ms-bulk-actions">
+                  <button type="button" class="ms-bulk-btn" id="btnMsSelectAll">✓ Pilih Semua</button>
+                  <button type="button" class="ms-bulk-btn" id="btnMsClearAll">✕ Kosongkan</button>
+                </div>
+              </div>
+              <div class="ms-options-list" id="msOptionsList"></div>
+            </div>
+          </div>
+        </div>
+        <div class="route-row">
+          <select id="routeModeSelect" title="Mode gambar jalur">
+            <option value="smart_road">Mode: Rute Jalan Rapi (Anti-Kotak + Snap)</option>
+            <option value="raw_clean">Mode: Jejak GPS Bersih (Anti-Drift)</option>
+            <option value="raw">Mode: Jejak GPS Mentah</option>
+          </select>
+        </div>
+        <div class="route-row">
+          <button class="btn btn-primary" id="btnLoadRoute" style="flex:1; justify-content:center;">
+            〰️ Tampilkan Rute
+          </button>
+          <button class="btn btn-danger" id="btnClearRoute" title="Hapus Garis Rute dari Peta">
+            Hapus
+          </button>
+        </div>
+        <div id="routeStatusText" style="font-size:10.5px; color:#86efac; display:none;"></div>
+      </div>
+
+      <div class="pic-list" id="picListContainer">
+        <div style="font-size:12px; color:#94a3b8; text-align:center; padding:20px 10px;">
+          Memuat data GPS_TEAM...
+        </div>
+      </div>
+    </aside>
+
+    <!-- BOTTOM MAP LEGEND (HIDDEN BY DEFAULT) -->
+    <div class="map-legend" id="mapLegend">
+      <div class="legend-item"><span class="dot" style="background:#22c55e;box-shadow:0 0 8px #22c55e;"></span> Check-In &amp; Online (Gerak)</div>
+      <div class="legend-item"><span class="dot" style="background:#16a34a;"></span> Belum Check-In &amp; Online (Diam)</div>
+      <div class="legend-item"><span class="dot" style="background:#ef4444;box-shadow:0 0 8px #ef4444;"></span> Check-In &amp; Offline (Diam)</div>
+      <div class="legend-item"><span class="dot" style="background:#ef4444;box-shadow:0 0 8px #ef4444;"></span> Belum Check-In &amp; Offline (Gerak)</div>
+      <div class="legend-item"><span class="dot dot-down"></span> Site Down</div>
+      <div class="legend-item"><span class="dot dot-mf"></span> Mains Fail</div>
+      <div class="legend-item"><span class="dot dot-normal"></span> Site Normal</div>
+    </div>
+  </main>
+
+  <!-- MODAL: GAS WEB APP URL CONFIGURATION -->
+  <div class="modal-backdrop" id="configModal">
+    <div class="modal-box">
+      <h3>⚙️ Konfigurasi Endpoint GAS Tracker MAP</h3>
+      <p>
+        Masukkan URL Web App deployment dari <strong>GAS Khusus Tracker MAP</strong> yang terhubung ke Spreadsheet <code>1KtV9LVn562QcDk7LFhxZb3fZvF2TCpA-IhxaPRyuNiw</code> (berakhiran <code>/exec</code>).
+      </p>
+      <input
+        type="url"
+        id="gasUrlInput"
+        placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+      />
+      <div class="modal-actions">
+        <button class="btn" id="btnCancelConfig">Batal</button>
+        <button class="btn btn-primary" id="btnSaveConfig">Simpan & Muat Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <script>
+    // ============================================================
+    // KONFIGURASI & STATE UTAMA
+    // ============================================================
+    const STORAGE_KEY_GAS_URL = "nop_malang_tracker_gas_url_v3";
+    const STORAGE_KEY_ADDR_CACHE = "nop_malang_reverse_addr_cache_v1";
+    const REFRESH_INTERVAL_MS = 30000;
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbxjNpRGRAKga9VSDNzHG-c-MvAPdabpcNnpVY4vuG7GIlTXJStFyKSgx50BQap7hiV6vg/exec";
+
+    const OSRM_BASE_URL = "https://router.project-osrm.org";
+    const NOMINATIM_REVERSE_URL = "https://nominatim.openstreetmap.org/reverse";
+
+    const PIC_ONLINE_COLOR = "#22c55e";
+    const PIC_OFFLINE_COLOR = "#ef4444";
+    const OFFLINE_THRESHOLD_MINUTES = 20;
+
+    const ROUTE_COLORS = [
+      "#16a34a", "#0284c7", "#7c3aed", "#0d9488",
+      "#ea580c", "#4f46e5", "#ca8a04", "#db2777"
+    ];
+
+    // Parameter Anti-Kotak & Pembersihan GPS Drift
+    const STATIONARY_RADIUS_METERS = 30;
+    const MAX_ALLOWED_ACCURACY_M = 120;
+    const MAX_SPEED_KMH = 115;
+    const MAX_TRIP_BREAK_MINUTES = 45;
+    const MAX_TRIP_JUMP_KM = 12;
+    const ROUTE_BRIDGE_METERS = 240;
+    const MAX_DETOUR_RATIO = 1.85;
+    const RDP_EPSILON_METERS = 16;
+
+    const state = {
+      gasUrl: "",
+      map: null,
+      canvasRenderer: null,
+      layers: {
+        normalSites: L.layerGroup(),
+        issueSites: L.layerGroup(),
+        picMarkers: L.layerGroup(),
+        picRoutes: L.layerGroup()
+      },
+      sites: [],
+      pics: [],
+      selectedPicsSet: new Set(),
+      hasInitializedPicSelection: false,
+      onlyOfflineFilter: false,
+      picMarkersByName: {},
+      selectedPicName: null,
+      hasInitialFit: false,
+      refreshTimer: null,
+      searchDebounce: null,
+      routeCache: {},
+      addressCache: {},
+      geocodeQueue: [],
+      geocodeQueuedKeys: new Set(),
+      isGeocoding: false
+    };
+
+    // ============================================================
+    // INISIALISASI PETA & EVENT LISTENERS
+    // ============================================================
+    document.addEventListener("DOMContentLoaded", () => {
+      loadAddressCache();
+      initMap();
+      initDefaultDate();
+      resolveGasUrl();
+      bindUIEvents();
+
+      if (state.gasUrl) {
+        fetchMapData(true, false);
+        startAutoRefresh();
+      } else {
+        openConfigModal();
+      }
+    });
+
+    function loadAddressCache() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_ADDR_CACHE);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            state.addressCache = parsed;
+          }
+        }
+      } catch (e) {}
+    }
+
+    function saveAddressCache() {
+      try {
+        const keys = Object.keys(state.addressCache);
+        if (keys.length > 350) {
+          keys.slice(0, keys.length - 300).forEach(k => delete state.addressCache[k]);
+        }
+        localStorage.setItem(STORAGE_KEY_ADDR_CACHE, JSON.stringify(state.addressCache));
+      } catch (e) {}
+    }
+
+    function initMap() {
+      const streetBase = L.tileLayer(
+        "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+          attribution: "&copy; OpenStreetMap contributors",
+          maxZoom: 19
+        }
+      );
+
+      const satelliteBase = L.layerGroup([
+        L.tileLayer(
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+          {
+            attribution: "Tiles &copy; Esri",
+            maxZoom: 19
+          }
+        ),
+        L.tileLayer(
+          "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+          {
+            maxZoom: 19
+          }
+        )
+      ]);
+
+      state.canvasRenderer = L.canvas({ padding: 0.5 });
+
+      state.map = L.map("map", {
+        center: [-7.9826, 112.6308],
+        zoom: 10,
+        layers: [streetBase],
+        zoomControl: true,
+        preferCanvas: true
+      });
+
+      L.control.layers(
+        {
+          "Street Map": streetBase,
+          "Satelit": satelliteBase
+        },
+        null,
+        { position: "topleft" }
+      ).addTo(state.map);
+
+      state.layers.normalSites.addTo(state.map);
+      state.layers.issueSites.addTo(state.map);
+      state.layers.picRoutes.addTo(state.map);
+      state.layers.picMarkers.addTo(state.map);
+    }
+
+    function initDefaultDate() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const dd = String(now.getDate()).padStart(2, "0");
+      document.getElementById("routeDateInput").value = `${yyyy}-${mm}-${dd}`;
+    }
+
+    function resolveGasUrl() {
+      let savedUrl = "";
+      try {
+        const urlParams = new URLSearchParams(window.location.search);
+        const paramUrl = urlParams.get("gasUrl");
+        if (paramUrl && paramUrl.startsWith("http")) {
+          localStorage.setItem(STORAGE_KEY_GAS_URL, paramUrl.trim());
+        }
+        savedUrl = localStorage.getItem(STORAGE_KEY_GAS_URL) || "";
+      } catch (e) {}
+      state.gasUrl = (savedUrl || DEFAULT_GAS_URL || "").trim();
+    }
+
+    function bindUIEvents() {
+      document.getElementById("kpiAll").addEventListener("click", () => {
+        document.getElementById("kabupatenFilter").value = "ALL";
+        document.getElementById("clusterFilter").value = "ALL";
+        renderMultiSelectOptions();
+        updateMultiSelectButtonLabel();
+        renderAll();
+      });
+
+      document.getElementById("kpiPicToggle").addEventListener("click", () => {
+        if (state.onlyOfflineFilter) {
+          state.onlyOfflineFilter = false;
+          document.getElementById("kpiOffline").classList.remove("active-offline-filter");
+          renderPicMarkers();
+          renderPicSidebar();
+        }
+        const drawer = document.getElementById("sideDrawer");
+        drawer.classList.toggle("collapsed");
+        if (!drawer.classList.contains("collapsed")) {
+          processGeocodeQueue();
+        }
+      });
+
+      document.getElementById("kpiOffline").addEventListener("click", () => {
+        state.onlyOfflineFilter = !state.onlyOfflineFilter;
+        document.getElementById("kpiOffline").classList.toggle("active-offline-filter", state.onlyOfflineFilter);
+        if (state.onlyOfflineFilter) {
+          document.getElementById("sideDrawer").classList.remove("collapsed");
+        }
+        renderPicMarkers();
+        renderPicSidebar();
+        processGeocodeQueue();
+      });
+
+      document.getElementById("btnToggleDrawer").addEventListener("click", () => {
+        const drawer = document.getElementById("sideDrawer");
+        drawer.classList.toggle("collapsed");
+        if (!drawer.classList.contains("collapsed")) {
+          processGeocodeQueue();
+        }
+      });
+
+      document.getElementById("btnCloseDrawer").addEventListener("click", () => {
+        document.getElementById("sideDrawer").classList.add("collapsed");
+      });
+
+      document.getElementById("btnRefreshNow").addEventListener("click", () => {
+        fetchMapData(false, true);
+      });
+
+      document.getElementById("searchInput").addEventListener("input", () => {
+        clearTimeout(state.searchDebounce);
+        state.searchDebounce = setTimeout(() => renderAll(), 220);
+      });
+
+      document.getElementById("kabupatenFilter").addEventListener("change", () => renderAll());
+
+      document.getElementById("clusterFilter").addEventListener("change", () => {
+        renderMultiSelectOptions();
+        updateMultiSelectButtonLabel();
+        renderAll();
+        if (state.layers.picRoutes.getLayers().length > 0) {
+          loadPicRouteHistory();
+        }
+      });
+
+      const chkNormal = document.getElementById("chkShowNormal");
+      chkNormal.addEventListener("change", () => {
+        document.getElementById("lblToggleNormal").classList.toggle("checked", chkNormal.checked);
+        renderSites();
+      });
+
+      const chkPic = document.getElementById("chkShowPic");
+      chkPic.addEventListener("change", () => {
+        document.getElementById("lblTogglePic").classList.toggle("checked", chkPic.checked);
+        renderPicMarkers();
+      });
+
+      const chkPicLabel = document.getElementById("chkShowPicLabel");
+      chkPicLabel.addEventListener("change", () => {
+        document.getElementById("lblTogglePicLabel").classList.toggle("checked", chkPicLabel.checked);
+        renderPicMarkers();
+      });
+
+      const chkLegend = document.getElementById("chkShowLegend");
+      chkLegend.addEventListener("change", () => {
+        document.getElementById("lblToggleLegend").classList.toggle("checked", chkLegend.checked);
+        document.getElementById("mapLegend").classList.toggle("visible", chkLegend.checked);
+      });
+
+      const msBtn = document.getElementById("picMultiSelectBtn");
+      const msPanel = document.getElementById("picMultiSelectPanel");
+      msBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        msPanel.classList.toggle("open");
+        if (msPanel.classList.contains("open")) {
+          document.getElementById("msSearchInput").focus();
+        }
+      });
+
+      msPanel.addEventListener("click", (e) => {
+        e.stopPropagation();
+      });
+
+      document.addEventListener("click", () => {
+        msPanel.classList.remove("open");
+      });
+
+      document.getElementById("msSearchInput").addEventListener("input", () => {
+        renderMultiSelectOptions();
+      });
+
+      document.getElementById("btnMsSelectAll").addEventListener("click", () => {
+        getClusterFilteredPics().forEach(p => state.selectedPicsSet.add(p.pic.toUpperCase()));
+        onMultiSelectChanged();
+      });
+
+      document.getElementById("btnMsClearAll").addEventListener("click", () => {
+        getClusterFilteredPics().forEach(p => state.selectedPicsSet.delete(p.pic.toUpperCase()));
+        onMultiSelectChanged();
+      });
+
+      document.getElementById("btnLoadRoute").addEventListener("click", () => {
+        loadPicRouteHistory();
+      });
+
+      document.getElementById("routeModeSelect").addEventListener("change", () => {
+        if (state.layers.picRoutes.getLayers().length > 0) {
+          loadPicRouteHistory();
+        }
+      });
+
+      document.getElementById("btnClearRoute").addEventListener("click", () => {
+        clearPicRouteHistory();
+      });
+
+      document.getElementById("btnOpenConfig").addEventListener("click", openConfigModal);
+      document.getElementById("btnCancelConfig").addEventListener("click", closeConfigModal);
+      document.getElementById("btnSaveConfig").addEventListener("click", () => {
+        const val = document.getElementById("gasUrlInput").value.trim();
+        if (!val || !val.startsWith("http")) {
+          alert("Masukkan URL Web App GAS yang valid (diawali https://).");
+          return;
+        }
+        state.gasUrl = val;
+        try {
+          localStorage.setItem(STORAGE_KEY_GAS_URL, val);
+        } catch (e) {}
+        closeConfigModal();
+        state.hasInitialFit = false;
+        fetchMapData(true, true);
+        startAutoRefresh();
+      });
+    }
+
+    function openConfigModal() {
+      document.getElementById("gasUrlInput").value = state.gasUrl || "";
+      document.getElementById("configModal").classList.add("open");
+    }
+
+    function closeConfigModal() {
+      document.getElementById("configModal").classList.remove("open");
+    }
+
+    function startAutoRefresh() {
+      if (state.refreshTimer) clearInterval(state.refreshTimer);
+      state.refreshTimer = setInterval(() => {
+        if (state.gasUrl) fetchMapData(false, false);
+      }, REFRESH_INTERVAL_MS);
+    }
+
+    // ============================================================
+    // REVERSE GEOCODING (ALAMAT LENGKAP KOORDINAT)
+    // ============================================================
+    function coordCacheKey(lat, lng) {
+      return `${Number(lat).toFixed(4)}_${Number(lng).toFixed(4)}`;
+    }
+
+    function getCachedAddress(lat, lng) {
+      const key = coordCacheKey(lat, lng);
+      return state.addressCache[key] || null;
+    }
+
+    function enqueueGeocode(lat, lng, priority = false) {
+      const key = coordCacheKey(lat, lng);
+      if (state.addressCache[key] || state.geocodeQueuedKeys.has(key)) return;
+
+      state.geocodeQueuedKeys.add(key);
+      const task = { lat: Number(lat), lng: Number(lng), key };
+      if (priority) {
+        state.geocodeQueue.unshift(task);
+      } else {
+        state.geocodeQueue.push(task);
+      }
+      processGeocodeQueue();
+    }
+
+    async function processGeocodeQueue() {
+      if (state.isGeocoding || state.geocodeQueue.length === 0) return;
+
+      const drawerClosed = document.getElementById("sideDrawer").classList.contains("collapsed");
+      if (drawerClosed && state.geocodeQueue.length > 1) return;
+
+      state.isGeocoding = true;
+      const item = state.geocodeQueue.shift();
+      state.geocodeQueuedKeys.delete(item.key);
+
+      try {
+        const url = `${NOMINATIM_REVERSE_URL}?format=jsonv2&lat=${item.lat}&lon=${item.lng}&zoom=18&addressdetails=1&accept-language=id`;
+        const resp = await fetch(url);
+        if (resp.ok) {
+          const data = await resp.json();
+          const fullAddr = formatCleanAddress(data);
+          if (fullAddr) {
+            state.addressCache[item.key] = fullAddr;
+            saveAddressCache();
+            updateAddressInDom(item.key, fullAddr);
+          }
+        }
+      } catch (e) {
+        console.warn("Reverse geocode gagal:", e);
+      }
+
+      setTimeout(() => {
+        state.isGeocoding = false;
+        processGeocodeQueue();
+      }, 1100);
+    }
+
+    function formatCleanAddress(geoJson) {
+      if (!geoJson) return "";
+      if (geoJson.display_name) {
+        return geoJson.display_name
+          .replace(/,\s*Jawa,\s*Indonesia$/i, ", Indonesia")
+          .trim();
+      }
+      const a = geoJson.address || {};
+      const parts = [
+        a.road || a.pedestrian || a.hamlet,
+        a.village || a.suburb || a.neighbourhood,
+        a.city_district || a.district || a.subdistrict,
+        a.county || a.city || a.town,
+        a.state,
+        a.postcode
+      ].filter(Boolean);
+      return parts.join(", ");
+    }
+
+    function updateAddressInDom(key, addressText) {
+      document.querySelectorAll(`[data-coord-key="${key}"]`).forEach(el => {
+        el.textContent = addressText;
+      });
+    }
+
+    // ============================================================
+    // PENGAMBILAN & PARSING DATA DARI GAS TRACKER MAP
+    // ============================================================
+    async function fetchMapData(isInitial, forceRefresh = false) {
+      if (!state.gasUrl) return;
+      const syncEl = document.getElementById("lastSyncText");
+      syncEl.textContent = "Syncing...";
+
+      try {
+        const sep = state.gasUrl.includes("?") ? "&" : "?";
+        const noCacheParam = forceRefresh ? "&nocache=1" : "";
+        const res = await fetch(`${state.gasUrl}${sep}mode=map${noCacheParam}&_t=${Date.now()}`, {
+          redirect: "follow"
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        const teamData = parseUpdateTeam(data.updateTeam || []);
+        state.sites = parseDapotSites(data.dapot || [], teamData.siteLookup);
+        state.pics = parseGpsTeam(data.gpsTeam || [], teamData.picActivity);
+
+        if (!state.hasInitializedPicSelection && state.pics.length > 0) {
+          state.pics.forEach(p => state.selectedPicsSet.add(p.pic.toUpperCase()));
+          state.hasInitializedPicSelection = true;
+        }
+
+        populateKabupatenOptions(state.sites);
+        populateClusterOptions(state.pics);
+        renderMultiSelectOptions();
+        updateMultiSelectButtonLabel();
+        renderAll();
+
+        if (isInitial && !state.hasInitialFit) {
+          fitMapToData();
+          state.hasInitialFit = true;
+        }
+
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        const ss = String(now.getSeconds()).padStart(2, "0");
+        syncEl.textContent = `Sync: ${hh}:${mm}:${ss}`;
+      } catch (err) {
+        console.error("Gagal memuat data GAS:", err);
+        syncEl.textContent = "Sync Gagal";
+        document.getElementById("subtitleInfo").textContent =
+          "Gagal terhubung ke GAS Tracker MAP. Cek URL Web App di ⚙️.";
+      }
+    }
+
+    function hasValidVal(v) {
+      const s = (v || "").toString().trim();
+      if (!s) return false;
+      const up = s.toUpperCase().replace(/\s+/g, "");
+      return !["-", "0", "NA", "N/A", "#N/A", "#NA", "NONE", "TIDAKADA", "NULL"].includes(up);
+    }
+
+    function isPicCheckedIn(rawVal) {
+      const s = (rawVal || "").toString().trim().toUpperCase();
+      if (!s || s === "-" || s === "0" || s === "FALSE" || s === "NO" || s === "N/A" || s === "#N/A") {
+        return false;
+      }
+      if (
+        s.includes("BELUM") ||
+        s.includes("CHECK OUT") ||
+        s.includes("CHECK-OUT") ||
+        s.includes("CHECKOUT") ||
+        s === "OUT" ||
+        s === "OFF" ||
+        s.includes("LIBUR") ||
+        s.includes("CUTI") ||
+        s.includes("IZIN") ||
+        s.includes("SAKIT") ||
+        s.includes("TIDAK")
+      ) {
+        return false;
+      }
+      if (
+        s.includes("CHECK IN") ||
+        s.includes("CHECK-IN") ||
+        s.includes("CHECKIN") ||
+        s.includes("SUDAH") ||
+        s.includes("HADIR") ||
+        s.includes("MASUK") ||
+        s === "IN" ||
+        s === "ON" ||
+        s.includes("ON DUTY") ||
+        s === "YES" ||
+        s === "TRUE" ||
+        s === "1"
+      ) {
+        return true;
+      }
+      return hasValidVal(s);
+    }
+
+    function parseCoord(rawVal, isLat) {
+      if (rawVal === undefined || rawVal === null) return null;
+      let s = rawVal.toString().replace(/\u00A0/g, " ").trim();
+      if (!s || s === "-" || s.toUpperCase().includes("#N/A")) return null;
+      s = s.replace(/,/g, ".");
+      const num = parseFloat(s);
+      if (isNaN(num) || num === 0) return null;
+
+      if (isLat) {
+        if (num > 0 && num <= 11.5) return -num;
+        return (num >= -11.5 && num <= 6.5) ? num : null;
+      } else {
+        return (num >= 94.0 && num <= 142.0) ? num : null;
+      }
+    }
+
+    function parseIndonesianTimestampMs(val) {
+      if (!val) return 0;
+      const str = String(val).trim();
+      const mDmy = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+      if (mDmy) {
+        return new Date(
+          Number(mDmy[3]),
+          Number(mDmy[2]) - 1,
+          Number(mDmy[1]),
+          Number(mDmy[4] || 0),
+          Number(mDmy[5] || 0),
+          Number(mDmy[6] || 0)
+        ).getTime();
+      }
+      const mYmd = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s]+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+      if (mYmd) {
+        return new Date(
+          Number(mYmd[1]),
+          Number(mYmd[2]) - 1,
+          Number(mYmd[3]),
+          Number(mYmd[4] || 0),
+          Number(mYmd[5] || 0),
+          Number(mYmd[6] || 0)
+        ).getTime();
+      }
+      const fallback = Date.parse(str);
+      return isNaN(fallback) ? 0 : fallback;
+    }
+
+    function extractSiteCode(val) {
+      const s = (val || "").toString().trim().toUpperCase();
+      if (!s) return "";
+      const tokens = s.split(/[^A-Z0-9]+/).filter(Boolean);
+      for (let i = 0; i < tokens.length; i++) {
+        if (/^[A-Z]{2,4}\d{2,4}[A-Z0-9]{0,2}$/.test(tokens[i])) return tokens[i];
+      }
+      const noPrefix = s.replace(/^[A-Z0-9]{1,3}_+/, "");
+      const m = noPrefix.match(/([A-Z]{2,4}\d{2,4})/);
+      return m ? m[1] : (tokens[0] || s).replace(/[^A-Z0-9]/g, "");
+    }
+
+    function getBaseCode(code) {
+      const m = (code || "").match(/^([A-Z]{2,4}\d{2,4})/);
+      return m ? m[1] : code;
+    }
+
+    function parseUpdateTeam(rows) {
+      const exact = {};
+      const base = {};
+      const picActivity = {};
+
+      if (!Array.isArray(rows) || rows.length < 2) {
+        return { siteLookup: { exact, base }, picActivity };
+      }
+
+      const hdr = rows[0].map(c => (c || "").toString().trim().toUpperCase());
+      const findCol = (names, fallback, startIdx = 0) => {
+        for (let i = startIdx; i < hdr.length; i++) {
+          if (names.includes(hdr[i])) return i;
+        }
+        return fallback;
+      };
+
+      const idxSite = findCol(["SITE ID", "SITEID"], 1, 0);
+      const idxCluster = findCol(["CLUSTER"], 3, 0);
+      const idxMf = findCol(["TIME MAINS FAIL", "MAINS FAIL"], 4, 0);
+      const idxDown = findCol(["TIME DOWN", "DOWN"], 5, 0);
+      const idxCell = findCol(["CELL DOWN"], 6, 0);
+      const idxGenset = findCol(["GENSET"], 7, 0);
+      const idxBbtEst = findCol(["BBT ESTIMASI"], 8, 0);
+      const idxBbtReal = findCol(["BBT REAL"], 9, 0);
+      const idxDurasi = findCol(["DURASI"], 10, 0);
+      const idxPic = findCol(["PIC"], 11, 0);
+      const idxStatus = findCol(["STATUS"], 12, 0);
+      const idxRemark = findCol(["REMARK"], 13, 0);
+
+      const idxTeamName = findCol(["TEAM"], 18, 15);
+      const idxTeamSite = findCol(["SITE ID", "SITEID"], 20, 16);
+      const idxTeamStatus = findCol(["STATUS"], 22, 16);
+      const idxTeamRemark = findCol(["REMARK"], 23, 16);
+
+      for (let r = 1; r < rows.length; r++) {
+        const row = rows[r];
+        if (!Array.isArray(row)) continue;
+
+        const rawSite = (row[idxSite] || "").toString().trim();
+        if (hasValidVal(rawSite) && rawSite.toUpperCase() !== "SITE ID") {
+          const code = extractSiteCode(rawSite);
+          if (code) {
+            const mf = (row[idxMf] || "").toString().trim();
+            const dn = (row[idxDown] || "").toString().trim();
+            const cd = (row[idxCell] || "").toString().trim();
+            const gs = (row[idxGenset] || "").toString().trim();
+            const st = (row[idxStatus] || "").toString().trim();
+            const rm = (row[idxRemark] || "").toString().trim();
+
+            const entry = {
+              rawSite,
+              cluster: (row[idxCluster] || "").toString().trim(),
+              hasMainsFail: hasValidVal(mf),
+              hasDown: hasValidVal(dn),
+              hasCellDown: hasValidVal(cd),
+              timeMainsFail: mf,
+              timeDown: dn,
+              genset: gs,
+              bbtEst: (row[idxBbtEst] || "").toString().trim(),
+              bbtReal: (row[idxBbtReal] || "").toString().trim(),
+              durasi: (row[idxDurasi] || "").toString().trim(),
+              pic: (row[idxPic] || "").toString().trim(),
+              status: st,
+              remark: rm
+            };
+
+            exact[code] = entry;
+            const bCode = getBaseCode(code);
+            if (bCode && !base[bCode]) base[bCode] = entry;
+          }
+        }
+
+        const tName = (row[idxTeamName] || "").toString().trim();
+        if (hasValidVal(tName) && tName.toUpperCase() !== "TEAM") {
+          picActivity[tName.toUpperCase()] = {
+            siteTarget: hasValidVal(row[idxTeamSite]) ? row[idxTeamSite].toString().trim() : "-",
+            statusTeam: hasValidVal(row[idxTeamStatus]) ? row[idxTeamStatus].toString().trim() : "-",
+            remarkTeam: hasValidVal(row[idxTeamRemark]) ? row[idxTeamRemark].toString().trim() : "-"
+          };
+        }
+      }
+
+      return { siteLookup: { exact, base }, picActivity };
+    }
+
+    function parseDapotSites(rows, siteLookup) {
+      if (!Array.isArray(rows) || rows.length < 4) return [];
+
+      let headerIdx = 2;
+      let idxSiteId = 1, idxEnodeb = 5, idxSiteName = 7, idxClass = 10;
+      let idxLng = 16, idxLat = 17, idxDesa = 18, idxKec = 19, idxKab = 20;
+      let idxOwner = 24, idxTransport = 25, idxBattery = 65, idxBbt = 67;
+
+      for (let r = 0; r < Math.min(rows.length, 6); r++) {
+        const row = rows[r];
+        if (!Array.isArray(row)) continue;
+        row.forEach((cell, i) => {
+          const u = (cell || "").toString().trim().toUpperCase();
+          if (["SITEID", "SITE ID"].includes(u) && i <= 3) {
+            headerIdx = r;
+            idxSiteId = i;
+          }
+          if (u === "SITE NAME") idxSiteName = i;
+          if (u === "CLASS SWFM") idxClass = i;
+          if (u === "LONGITUDE") idxLng = i;
+          if (u === "LATITUDE") idxLat = i;
+          if (u === "DESA") idxDesa = i;
+          if (u === "KECAMATAN") idxKec = i;
+          if (u === "KABUPATEN") idxKab = i;
+          if (u === "SITE OWNER") idxOwner = i;
+          if (u === "TRANSPORT") idxTransport = i;
+          if (u === "TYPE BATTERY") idxBattery = i;
+          if (u === "BBT ESTIMASI") idxBbt = i;
+        });
+      }
+
+      const sites = [];
+      for (let r = headerIdx + 1; r < rows.length; r++) {
+        const row = rows[r];
+        if (!Array.isArray(row)) continue;
+
+        const siteId = (row[idxSiteId] || "").toString().trim();
+        if (!hasValidVal(siteId)) continue;
+
+        let lat = parseCoord(row[idxLat], true);
+        let lng = parseCoord(row[idxLng], false);
+
+        if (lat === null || lng === null) {
+          const altLat = parseCoord(row[idxLng], true);
+          const altLng = parseCoord(row[idxLat], false);
+          if (altLat !== null && altLng !== null) {
+            lat = altLat;
+            lng = altLng;
+          }
+        }
+        if (lat === null || lng === null) continue;
+
+        const kab = (row[idxKab] || "").toString().trim().replace(/\s+/g, " ");
+        if (!hasValidVal(kab)) continue;
+
+        const code = extractSiteCode(siteId) || extractSiteCode(row[idxEnodeb]);
+        const info = siteLookup.exact[code] || siteLookup.base[getBaseCode(code)] || null;
+
+        let statusCategory = "NORMAL";
+        if (info) {
+          const combined = `${info.status} ${info.remark}`.toUpperCase();
+          const isSpecialDown =
+            combined.includes("COMCASE") ||
+            combined.includes("DISMANTLE") ||
+            combined.includes("DISMANTEL") ||
+            combined.includes("WAITING SPARE");
+
+          if (info.hasDown || isSpecialDown) {
+            statusCategory = "DOWN";
+          } else if (info.hasMainsFail) {
+            statusCategory = "MAINS_FAIL";
+          }
+        }
+
+        sites.push({
+          siteId,
+          siteName: (row[idxSiteName] || siteId).toString().trim(),
+          siteClass: (row[idxClass] || "Silver").toString().trim(),
+          lat,
+          lng,
+          desa: (row[idxDesa] || "-").toString().trim(),
+          kecamatan: (row[idxKec] || "-").toString().trim(),
+          kabupaten: kab.toUpperCase(),
+          owner: (row[idxOwner] || "-").toString().trim(),
+          transport: (row[idxTransport] || "-").toString().trim(),
+          battery: (row[idxBattery] || "-").toString().trim(),
+          bbtDapot: (row[idxBbt] || "-").toString().trim(),
+          statusCategory,
+          issue: info
+        });
+      }
+
+      return sites;
+    }
+
+    function parseGpsTeam(rows, picActivity) {
+      if (!Array.isArray(rows) || rows.length < 2) return [];
+      const list = [];
+      const nowMs = Date.now();
+
+      const hdr = rows[0].map(c => (c || "").toString().trim().toUpperCase());
+      const findCol = (names, fallback) => {
+        for (let i = 0; i < hdr.length; i++) {
+          if (names.includes(hdr[i])) return i;
+        }
+        return fallback;
+      };
+
+      const idxTs = findCol(["TIMESTAMP", "WAKTU", "TIME"], 0);
+      const idxPic = findCol(["PIC", "NAMA", "NAMA PIC", "TEAM"], 1);
+      const idxTelp = findCol(["NO TELP", "TELP", "NO HP", "HP", "WHATSAPP", "WA"], 2);
+      const idxDevId = findCol(["DEVICE ID"], 3);
+      const idxDevLock = findCol(["DEVICE LOCK"], 4);
+      const idxWaktuLock = findCol(["WAKTU LOCK"], 5);
+      const idxCluster = findCol(["CLUSTER", "AREA", "WILAYAH"], 6);
+      const idxLat = findCol(["LATITUDE", "LAT"], 7);
+      const idxLng = findCol(["LONGITUDE", "LNG", "LON"], 8);
+      const idxAkurasi = findCol(["AKURASI", "ACCURACY"], 9);
+      const idxAbsen = findCol(["STATUS ABSEN", "STATUS CHECK IN", "STATUS CHECKIN", "CHECK IN", "CHECKIN", "ABSEN", "STATUS"], 11);
+
+      for (let r = 1; r < rows.length; r++) {
+        const row = rows[r];
+        if (!Array.isArray(row)) continue;
+
+        const pic = (row[idxPic] || "").toString().trim();
+        if (!hasValidVal(pic)) continue;
+
+        const timestamp = (row[idxTs] || "").toString().trim();
+        const tsMs = parseIndonesianTimestampMs(timestamp);
+        let ageMinutes = tsMs > 0 ? Math.floor((nowMs - tsMs) / 60000) : Infinity;
+        if (ageMinutes < 0 && ageMinutes > -10) ageMinutes = 0;
+
+        const lat = parseCoord(row[idxLat], true);
+        const lng = parseCoord(row[idxLng], false);
+        const hasCoords = lat !== null && lng !== null;
+
+        const isOffline = !hasCoords || tsMs <= 0 || ageMinutes > OFFLINE_THRESHOLD_MINUTES;
+        const markerColor = isOffline ? PIC_OFFLINE_COLOR : PIC_ONLINE_COLOR;
+
+        const statusAbsen = (row[idxAbsen] || "").toString().trim();
+        const isCheckedIn = isPicCheckedIn(statusAbsen);
+
+        const rawCluster = (row[idxCluster] || "").toString().trim().replace(/\s+/g, " ");
+        const cluster = hasValidVal(rawCluster) ? rawCluster : "-";
+
+        const act = picActivity[pic.toUpperCase()] || {
+          siteTarget: "-",
+          statusTeam: "-",
+          remarkTeam: "-"
+        };
+
+        list.push({
+          index: list.length,
+          color: markerColor,
+          isOffline,
+          isCheckedIn,
+          ageMinutes,
+          routeColor: ROUTE_COLORS[list.length % ROUTE_COLORS.length],
+          timestamp,
+          pic,
+          noTelp: (row[idxTelp] || "").toString().trim(),
+          deviceId: (row[idxDevId] || "").toString().trim(),
+          deviceLock: (row[idxDevLock] || "").toString().trim(),
+          waktuLock: (row[idxWaktuLock] || "").toString().trim(),
+          cluster,
+          lat,
+          lng,
+          hasCoords,
+          akurasi: (row[idxAkurasi] || "").toString().trim(),
+          statusAbsen: statusAbsen || "-",
+          siteTarget: act.siteTarget,
+          statusTeam: act.statusTeam,
+          remarkTeam: act.remarkTeam
+        });
+      }
+
+      return list;
+    }
+
+    // ============================================================
+    // FILTER CLUSTER PIC & MULTI-SELECT PIC DROPDOWN
+    // ============================================================
+    function populateKabupatenOptions(sites) {
+      const sel = document.getElementById("kabupatenFilter");
+      const prev = sel.value;
+      const kabs = [...new Set(sites.map(s => s.kabupaten))].sort();
+
+      sel.innerHTML = `<option value="ALL">Semua Kabupaten (${kabs.length})</option>`;
+      kabs.forEach(k => {
+        const opt = document.createElement("option");
+        opt.value = k;
+        opt.textContent = k;
+        sel.appendChild(opt);
+      });
+
+      if (kabs.includes(prev)) sel.value = prev;
+    }
+
+    function populateClusterOptions(pics) {
+      const sel = document.getElementById("clusterFilter");
+      const prev = sel.value;
+
+      const clusterMap = new Map();
+      pics.forEach(p => {
+        const raw = (p.cluster || "").trim();
+        if (!raw || raw === "-") return;
+        const key = raw.toUpperCase();
+        if (!clusterMap.has(key)) {
+          clusterMap.set(key, raw);
+        }
+      });
+
+      const entries = [...clusterMap.entries()].sort((a, b) => a[1].localeCompare(b[1], "id"));
+
+      sel.innerHTML = `<option value="ALL">Semua Cluster PIC (${entries.length})</option>`;
+      entries.forEach(([key, label]) => {
+        const opt = document.createElement("option");
+        opt.value = key;
+        opt.textContent = label;
+        sel.appendChild(opt);
+      });
+
+      if (clusterMap.has(prev)) sel.value = prev;
+    }
+
+    function getClusterFilteredPics() {
+      const selectedCluster = document.getElementById("clusterFilter").value;
+      if (!selectedCluster || selectedCluster === "ALL") {
+        return state.pics;
+      }
+      return state.pics.filter(p => (p.cluster || "").trim().toUpperCase() === selectedCluster);
+    }
+
+    function renderMultiSelectOptions() {
+      const listEl = document.getElementById("msOptionsList");
+      const query = (document.getElementById("msSearchInput").value || "").trim().toLowerCase();
+      const clusterPics = getClusterFilteredPics();
+
+      const filtered = clusterPics.filter(p => {
+        if (!query) return true;
+        return `${p.pic} ${p.cluster}`.toLowerCase().includes(query);
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div style="padding:10px;font-size:11px;color:#94a3b8;text-align:center;">PIC tidak ditemukan</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(p => {
+        const key = p.pic.toUpperCase();
+        const isChecked = state.selectedPicsSet.has(key);
+        const dotColor = p.isOffline ? PIC_OFFLINE_COLOR : PIC_ONLINE_COLOR;
+        const statusTitle = `${p.isCheckedIn ? "Sudah Check-In" : "Belum Check-In"} • ${p.isOffline ? "Offline (>20m)" : "Online"}`;
+
+        return `
+          <label class="ms-option-item" title="${escapeHtml(p.pic)} (${escapeHtml(p.cluster)}) — ${statusTitle}">
+            <input type="checkbox" class="ms-pic-checkbox" value="${escapeHtml(key)}" ${isChecked ? "checked" : ""} />
+            <span class="ms-status-dot" style="background:${dotColor};"></span>
+            <span class="ms-option-text">${escapeHtml(p.pic)} <span style="color:#94a3b8;">(${escapeHtml(p.cluster)})</span></span>
+          </label>
+        `;
+      }).join("");
+
+      listEl.querySelectorAll(".ms-pic-checkbox").forEach(cb => {
+        cb.addEventListener("change", () => {
+          const val = cb.value;
+          if (cb.checked) {
+            state.selectedPicsSet.add(val);
+          } else {
+            state.selectedPicsSet.delete(val);
+          }
+          onMultiSelectChanged();
+        });
+      });
+    }
+
+    function updateMultiSelectButtonLabel() {
+      const lbl = document.getElementById("picMultiSelectLabel");
+      const pool = getClusterFilteredPics();
+      const total = pool.length;
+      const selectedCount = pool.filter(p => state.selectedPicsSet.has(p.pic.toUpperCase())).length;
+
+      if (selectedCount === 0) {
+        lbl.textContent = "0 PIC dipilih (Kosong)";
+      } else if (selectedCount === total && total > 0) {
+        lbl.textContent = `Semua PIC (${total})`;
+      } else if (selectedCount === 1) {
+        const found = pool.find(p => state.selectedPicsSet.has(p.pic.toUpperCase()));
+        lbl.textContent = found ? found.pic : "1 PIC dipilih";
+      } else {
+        lbl.textContent = `${selectedCount} dari ${total} PIC dipilih`;
+      }
+    }
+
+    function onMultiSelectChanged() {
+      renderMultiSelectOptions();
+      updateMultiSelectButtonLabel();
+      renderPicMarkers();
+      renderPicSidebar();
+
+      if (state.layers.picRoutes.getLayers().length > 0) {
+        if (getVisiblePics().length === 0) {
+          clearPicRouteHistory();
+        } else {
+          loadPicRouteHistory();
+        }
+      }
+    }
+
+    function getVisiblePics() {
+      return getClusterFilteredPics().filter(p => {
+        if (!state.selectedPicsSet.has(p.pic.toUpperCase())) return false;
+        if (state.onlyOfflineFilter && !p.isOffline) return false;
+        return true;
+      });
+    }
+
+    // ============================================================
+    // RENDER SITES & KPI COUNTERS
+    // ============================================================
+    function renderAll() {
+      renderSites();
+      renderPicMarkers();
+      renderPicSidebar();
+    }
+
+    function getFilteredSites() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const kab = document.getElementById("kabupatenFilter").value;
+
+      return state.sites.filter(s => {
+        if (kab !== "ALL" && s.kabupaten !== kab) return false;
+
+        if (q) {
+          const hay = [
+            s.siteId, s.siteName, s.kecamatan, s.desa, s.kabupaten,
+            s.siteClass, s.issue?.pic || "", s.issue?.status || "", s.issue?.remark || ""
+          ].join(" ").toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderSites() {
+      state.layers.normalSites.clearLayers();
+      state.layers.issueSites.clearLayers();
+
+      const filtered = getFilteredSites();
+      const showNormal = document.getElementById("chkShowNormal").checked;
+
+      let total = 0, down = 0, mf = 0;
+
+      filtered.forEach(s => {
+        total++;
+        if (s.statusCategory === "DOWN") down++;
+        else if (s.statusCategory === "MAINS_FAIL") mf++;
+
+        if (s.statusCategory === "NORMAL" && !showNormal) return;
+
+        const isDown = s.statusCategory === "DOWN";
+        const isMf = s.statusCategory === "MAINS_FAIL";
+
+        const color = isDown ? "#ef4444" : isMf ? "#f59e0b" : "#10b981";
+        const classUp = s.siteClass.toUpperCase();
+        const isHighTier = classUp.includes("DIAM") || classUp.includes("PLAT");
+        const radius = isDown ? (isHighTier ? 9 : 8) : isMf ? (isHighTier ? 8 : 7) : 5;
+
+        const marker = L.circleMarker([s.lat, s.lng], {
+          renderer: state.canvasRenderer,
+          radius,
+          fillColor: color,
+          color: isDown || isMf ? "#ffffff" : "#065f46",
+          weight: isDown || isMf ? 2 : 1.2,
+          opacity: 1,
+          fillOpacity: isDown || isMf ? 0.95 : 0.85
+        });
+
+        marker.bindPopup(buildSitePopupHtml(s), { maxWidth: 320 });
+
+        if (isDown || isMf) {
+          marker.addTo(state.layers.issueSites);
+        } else {
+          marker.addTo(state.layers.normalSites);
+        }
+      });
+
+      document.getElementById("countTotal").textContent = total;
+
+      const clusterPool = getClusterFilteredPics();
+      const activeGpsCount = clusterPool.filter(p => p.hasCoords && !p.isOffline).length;
+      const offlineCount = clusterPool.filter(p => p.isOffline).length;
+
+      document.getElementById("countPic").textContent = `${activeGpsCount}/${clusterPool.length}`;
+      document.getElementById("countOffline").textContent = offlineCount;
+      document.getElementById("subtitleInfo").textContent =
+        `${total} Site • ${down} Down • ${mf} MF • ${activeGpsCount} Online • ${offlineCount} Offline`;
+    }
+
+    function buildSitePopupHtml(s) {
+      const badgeClass =
+        s.statusCategory === "DOWN" ? "badge-down" :
+        s.statusCategory === "MAINS_FAIL" ? "badge-mf" : "badge-normal";
+      const badgeLabel =
+        s.statusCategory === "DOWN" ? "SITE DOWN" :
+        s.statusCategory === "MAINS_FAIL" ? "MAINS FAIL" : "NORMAL";
+
+      const gmapsUrl = `https://www.google.com/maps?q=${s.lat},${s.lng}`;
+
+      let issueHtml = "";
+      if (s.issue) {
+        issueHtml = `
+          <hr style="border:none;border-top:1px solid rgba(148,163,184,0.2);margin:7px 0;">
+          <div class="popup-grid">
+            <span>Status Team:</span><span>${escapeHtml(s.issue.status || "-")}</span>
+            <span>Remark:</span><span>${escapeHtml(s.issue.remark || "-")}</span>
+            <span>PIC:</span><span>${escapeHtml(s.issue.pic || "-")}</span>
+            <span>Time MF:</span><span>${escapeHtml(s.issue.timeMainsFail || "-")}</span>
+            <span>Time Down:</span><span>${escapeHtml(s.issue.timeDown || "-")}</span>
+            <span>Durasi:</span><span>${escapeHtml(s.issue.durasi || "-")}</span>
+            <span>BBT Est/Real:</span><span>${escapeHtml(s.issue.bbtEst || s.bbtDapot)} / ${escapeHtml(s.issue.bbtReal || "-")}</span>
+          </div>
+        `;
+      }
+
+      return `
+        <div>
+          <div class="popup-title">${escapeHtml(s.siteId)}</div>
+          <div style="font-size:11.5px;color:#cbd5e1;margin-bottom:5px;">${escapeHtml(s.siteName)}</div>
+          <span class="popup-badge ${badgeClass}">${badgeLabel}</span>
+          <span class="popup-badge" style="background:rgba(99,102,241,0.22);color:#c7d2fe;border:1px solid #6366f1;">
+            ${escapeHtml(s.siteClass)}
+          </span>
+          <div class="popup-grid">
+            <span>Wilayah:</span><span>${escapeHtml(s.kecamatan)}, ${escapeHtml(s.kabupaten)}</span>
+            <span>Owner / Trans:</span><span>${escapeHtml(s.owner)} / ${escapeHtml(s.transport)}</span>
+            <span>Battery:</span><span>${escapeHtml(s.battery)}</span>
+          </div>
+          ${issueHtml}
+          <div style="margin-top:8px;">
+            <a href="${gmapsUrl}" target="_blank" rel="noopener" class="mini-btn">
+              🗺️ Buka di Google Maps
+            </a>
+          </div>
+        </div>
+      `;
+    }
+
+    // ============================================================
+    // RENDER MARKER PIC GPS — 4 KONDISI VISUAL
+    // ============================================================
+    function getPicMarkerVisualState(p) {
+      if (p.isCheckedIn && !p.isOffline) {
+        return {
+          pinClass: "pic-pin-head state-checkin-online",
+          effectHtml: `<div class="pic-pin-wave wave-green"></div>`
+        };
+      } else if (!p.isCheckedIn && !p.isOffline) {
+        return {
+          pinClass: "pic-pin-head state-nocheckin-online",
+          effectHtml: ``
+        };
+      } else if (p.isCheckedIn && p.isOffline) {
+        return {
+          pinClass: "pic-pin-head state-checkin-offline",
+          effectHtml: `<div class="pic-pin-static-glow"></div>`
+        };
+      } else {
+        return {
+          pinClass: "pic-pin-head state-nocheckin-offline",
+          effectHtml: `<div class="pic-pin-wave wave-red"></div>`
+        };
+      }
+    }
+
+    function renderPicMarkers() {
+      state.layers.picMarkers.clearLayers();
+      state.picMarkersByName = {};
+
+      const showPic = document.getElementById("chkShowPic").checked;
+      const showLabel = document.getElementById("chkShowPicLabel").checked;
+      if (!showPic) return;
+
+      const visiblePics = getVisiblePics();
+
+      visiblePics.forEach(p => {
+        if (!p.hasCoords) return;
+
+        const initials = getInitials(p.pic);
+        const labelHtml = showLabel
+          ? `<div class="pic-name-label">
+               ${escapeHtml(p.pic)}
+               <span class="pic-sub-cluster">${escapeHtml(p.cluster)}</span>
+             </div>`
+          : "";
+
+        const visual = getPicMarkerVisualState(p);
+
+        const icon = L.divIcon({
+          className: "pic-marker-container",
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+          popupAnchor: [0, -34],
+          html: `
+            <div class="pic-marker-wrapper">
+              ${labelHtml}
+              <div class="${visual.pinClass}">
+                <span>${escapeHtml(initials)}</span>
+              </div>
+              ${visual.effectHtml}
+            </div>
+          `
+        });
+
+        const marker = L.marker([p.lat, p.lng], {
+          icon,
+          zIndexOffset: p.isOffline ? 950 : 900
+        });
+
+        marker.bindPopup(() => buildPicPopupHtml(p), { maxWidth: 320 });
+        marker.on("click", () => {
+          state.selectedPicName = p.pic;
+          renderPicSidebar();
+        });
+        marker.on("popupopen", () => {
+          if (!getCachedAddress(p.lat, p.lng)) {
+            enqueueGeocode(p.lat, p.lng, true);
+          }
+        });
+
+        marker.addTo(state.layers.picMarkers);
+        state.picMarkersByName[p.pic.toUpperCase()] = marker;
+      });
+    }
+
+    function buildPicPopupHtml(p) {
+      const gmapsUrl = `https://www.google.com/maps?q=${p.lat},${p.lng}`;
+      const escapedPicAttr = escapeHtml(p.pic).replace(/'/g, "\\'");
+      const titleColor = p.isOffline ? "#fca5a5" : "#86efac";
+
+      const onlineBadge = p.isOffline
+        ? `<span class="popup-badge badge-down">OFFLINE (${isFinite(p.ageMinutes) ? p.ageMinutes + " mnt lalu" : "No Update"})</span>`
+        : `<span class="popup-badge badge-normal">ONLINE (${p.ageMinutes} mnt lalu)</span>`;
+
+      const checkinBadge = p.isCheckedIn
+        ? `<span class="popup-badge badge-normal">SUDAH CHECK-IN</span>`
+        : `<span class="popup-badge badge-warn">BELUM CHECK-IN</span>`;
+
+      const cKey = coordCacheKey(p.lat, p.lng);
+      const cachedAddr = getCachedAddress(p.lat, p.lng);
+      const addrText = cachedAddr || "Memuat alamat lengkap...";
+
+      return `
+        <div>
+          <div class="popup-title" style="color:${titleColor};">📍 ${escapeHtml(p.pic)}</div>
+          <span class="popup-badge badge-pic">${escapeHtml(p.cluster)}</span>
+          ${checkinBadge}
+          ${onlineBadge}
+          <div class="popup-grid">
+            <span>Update GPS:</span><span>${escapeHtml(p.timestamp || "-")}</span>
+            <span>Status Absen:</span><span>${escapeHtml(p.statusAbsen || "-")}</span>
+            <span>Akurasi:</span><span>${escapeHtml(p.akurasi || "-")} m</span>
+            <span>Koordinat:</span><span>${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</span>
+            <span>Alamat:</span><span data-coord-key="${cKey}">${escapeHtml(addrText)}</span>
+          </div>
+          <div style="margin-top:9px;display:flex;flex-wrap:wrap;gap:6px;">
+            <button class="mini-btn" onclick="focusPicRoute('${escapedPicAttr}')">
+              〰️ Rute
+            </button>
+            <a href="${gmapsUrl}" target="_blank" rel="noopener" class="mini-btn">🗺️ Maps</a>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPicSidebar() {
+      const container = document.getElementById("picListContainer");
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+
+      const filteredPics = getVisiblePics().filter(p => {
+        if (!q) return true;
+        const addr = p.hasCoords ? (getCachedAddress(p.lat, p.lng) || "") : "";
+        const hay = `${p.pic} ${p.cluster} ${addr} ${p.statusAbsen}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      if (filteredPics.length === 0) {
+        container.innerHTML = `
+          <div style="font-size:12px;color:#94a3b8;text-align:center;padding:24px 10px;">
+            Tidak ada PIC yang dipilih atau sesuai filter cluster.
+          </div>
+        `;
+        return;
+      }
+
+      const sorted = [...filteredPics].sort((a, b) => Number(b.hasCoords) - Number(a.hasCoords));
+
+      container.innerHTML = sorted.map(p => {
+        const isSelected = state.selectedPicName && state.selectedPicName.toUpperCase() === p.pic.toUpperCase();
+        const safePic = escapeHtml(p.pic).replace(/'/g, "\\'");
+        const dotColor = p.isOffline ? PIC_OFFLINE_COLOR : PIC_ONLINE_COLOR;
+        const offlineInfo = p.isOffline
+          ? `<span style="color:#fca5a5;">(Offline${isFinite(p.ageMinutes) ? " • " + p.ageMinutes + " mnt" : ""})</span>`
+          : `<span style="color:#6ee7b7;">(Online)</span>`;
+
+        const checkinInfo = p.isCheckedIn
+          ? `<span style="color:#86efac;font-weight:600;">Sudah Check-In</span>`
+          : `<span style="color:#fcd34d;">Belum Check-In</span>`;
+
+        let coordLineHtml = "";
+        let addrLineHtml = "";
+        let cKey = "";
+
+        if (p.hasCoords) {
+          cKey = coordCacheKey(p.lat, p.lng);
+          const cachedAddr = getCachedAddress(p.lat, p.lng);
+          if (!cachedAddr) {
+            enqueueGeocode(p.lat, p.lng, false);
+          }
+          coordLineHtml = `<div>📍 Koordinat: <strong style="color:#e2e8f0;">${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</strong></div>`;
+          addrLineHtml = `<div class="pic-address-line">🏠 Alamat: <span data-coord-key="${cKey}">${escapeHtml(cachedAddr || "Memuat alamat...")}</span></div>`;
+        } else {
+          coordLineHtml = `<div style="color:#fca5a5;">⚠️ Koordinat GPS belum terkunci</div>`;
+        }
+
+        return `
+          <div class="pic-item-group">
+            <div class="pic-card ${isSelected ? "selected-pic" : ""} ${p.isOffline ? "offline-card" : ""}" onclick="flyToPic('${safePic}')">
+              <div class="pic-card-top">
+                <span class="pic-card-name" style="display:flex;align-items:center;gap:6px;">
+                  <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${dotColor};"></span>
+                  ${escapeHtml(p.pic)}
+                </span>
+                <span class="pic-cluster-badge ${p.isOffline ? "offline-badge" : ""}">${escapeHtml(p.cluster)}</span>
+              </div>
+              <div class="pic-card-meta">
+                <div>🕒 GPS: <strong>${escapeHtml(p.timestamp || "Belum ada koordinat")}</strong> ${offlineInfo}</div>
+                <div>📋 Absen: ${checkinInfo}</div>
+                ${coordLineHtml}
+                ${addrLineHtml}
+                ${p.hasCoords ? `<div>📡 Akurasi: ${escapeHtml(p.akurasi || "-")} m</div>` : ""}
+              </div>
+            </div>
+            <div class="pic-below-actions">
+              <button class="mini-btn" onclick="focusPicRoute('${safePic}')">〰️ Rute</button>
+              ${p.hasCoords ? `<a href="https://www.google.com/maps?q=${p.lat},${p.lng}" target="_blank" rel="noopener" class="mini-btn">🗺️ Maps</a>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.flyToPic = function(picName) {
+      state.selectedPicName = picName;
+      renderPicSidebar();
+
+      const picObj = state.pics.find(p => p.pic.toUpperCase() === picName.toUpperCase());
+      if (!picObj || !picObj.hasCoords) return;
+
+      const chkPic = document.getElementById("chkShowPic");
+      if (!chkPic.checked) {
+        chkPic.checked = true;
+        document.getElementById("lblTogglePic").classList.add("checked");
+        renderPicMarkers();
+      }
+
+      state.map.flyTo([picObj.lat, picObj.lng], 15, { duration: 0.9 });
+      const marker = state.picMarkersByName[picName.toUpperCase()];
+      if (marker) {
+        setTimeout(() => marker.openPopup(), 450);
+      }
+    };
+
+    window.focusPicRoute = function(picName) {
+      state.selectedPicsSet.clear();
+      state.selectedPicsSet.add(picName.toUpperCase());
+      renderMultiSelectOptions();
+      updateMultiSelectButtonLabel();
+      renderPicMarkers();
+      renderPicSidebar();
+      loadPicRouteHistory();
+    };
+
+    // ============================================================
+    // REKONSTRUKSI RUTE RAPI: ANTI-KOTAK + ANTI-DRIFT + SNAP JALAN
+    // ============================================================
+    async function loadPicRouteHistory() {
+      if (!state.gasUrl) return;
+
+      const dateVal = document.getElementById("routeDateInput").value || "";
+      const statusBox = document.getElementById("routeStatusText");
+      const visibleKeys = new Set(getClusterFilteredPics().map(p => p.pic.toUpperCase()));
+      const selectedKeys = new Set([...state.selectedPicsSet].filter(k => visibleKeys.has(k)));
+
+      if (selectedKeys.size === 0) {
+        state.layers.picRoutes.clearLayers();
+        statusBox.style.display = "block";
+        statusBox.textContent = "Pilih minimal 1 PIC pada daftar ceklist untuk menampilkan rute.";
+        return;
+      }
+
+      statusBox.style.display = "block";
+      statusBox.textContent = "Memuat jejak rute dari tab Log_PIC...";
+
+      try {
+        const sep = state.gasUrl.includes("?") ? "&" : "?";
+        let picQuery = "";
+        if (selectedKeys.size === 1) {
+          const singleKey = [...selectedKeys][0];
+          const found = state.pics.find(p => p.pic.toUpperCase() === singleKey);
+          picQuery = found ? found.pic : singleKey;
+        }
+
+        const url = `${state.gasUrl}${sep}mode=gps_history&date=${encodeURIComponent(dateVal)}&pic=${encodeURIComponent(picQuery)}&_t=${Date.now()}`;
+        const res = await fetch(url, { redirect: "follow" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        let logs = Array.isArray(data.logs) ? data.logs : [];
+        logs = logs.filter(l => selectedKeys.has((l.pic || "").trim().toUpperCase()));
+
+        if (logs.length === 0) {
+          state.layers.picRoutes.clearLayers();
+          statusBox.textContent = `Tidak ada jejak log untuk PIC terpilih pada tgl ${dateVal || "ini"}.`;
+          return;
+        }
+
+        statusBox.textContent = `Membersihkan rute memutar & menyusun jalur (${logs.length} log)...`;
+        await drawRouteLogsOnMap(logs);
+
+        const uniquePics = new Set(logs.map(l => (l.pic || "").trim().toUpperCase())).size;
+        statusBox.textContent = `Rute rapi ${uniquePics} PIC (${logs.length} log asli) tgl ${data.date}.`;
+      } catch (err) {
+        console.error("Gagal memuat riwayat rute:", err);
+        statusBox.textContent = "Gagal memuat riwayat rute dari GAS.";
+      }
+    }
+
+    function parseLogTimeMs(pt) {
+      if (pt.tsMs && !isNaN(Number(pt.tsMs))) return Number(pt.tsMs);
+      return parseIndonesianTimestampMs(pt.timestampGps || pt.waktuRecord || "");
+    }
+
+    function calcPolylineLengthKm(latLngs) {
+      let total = 0;
+      for (let i = 1; i < latLngs.length; i++) {
+        total += haversineKm(latLngs[i - 1][0], latLngs[i - 1][1], latLngs[i][0], latLngs[i][1]);
+      }
+      return total;
+    }
+
+    function perpendicularDistMeters(p, a, b) {
+      const latMid = ((a.lat + b.lat) / 2) * (Math.PI / 180);
+      const mPerDegLat = 111132.92;
+      const mPerDegLng = 111412.84 * Math.cos(latMid);
+
+      const px = (p.lng - a.lng) * mPerDegLng;
+      const py = (p.lat - a.lat) * mPerDegLat;
+      const bx = (b.lng - a.lng) * mPerDegLng;
+      const by = (b.lat - a.lat) * mPerDegLat;
+
+      const lenSq = bx * bx + by * by;
+      if (lenSq === 0) return Math.hypot(px, py);
+
+      const t = Math.max(0, Math.min(1, (px * bx + py * by) / lenSq));
+      const projX = t * bx;
+      const projY = t * by;
+      return Math.hypot(px - projX, py - projY);
+    }
+
+    function simplifyCollinearPoints(pts, epsilonMeters) {
+      if (pts.length <= 2) return pts;
+
+      let maxDist = 0;
+      let index = 0;
+      const end = pts.length - 1;
+
+      for (let i = 1; i < end; i++) {
+        if ((pts[i].stayCount || 1) >= 3) {
+          maxDist = epsilonMeters + 100;
+          index = i;
+          break;
+        }
+        const d = perpendicularDistMeters(pts[i], pts[0], pts[end]);
+        if (d > maxDist) {
+          maxDist = d;
+          index = i;
+        }
+      }
+
+      if (maxDist > epsilonMeters) {
+        const left = simplifyCollinearPoints(pts.slice(0, index + 1), epsilonMeters);
+        const right = simplifyCollinearPoints(pts.slice(index), epsilonMeters);
+        return [...left.slice(0, -1), ...right];
+      }
+      return [pts[0], pts[end]];
+    }
+
+    function sanitizeAndCompressGpsPoints(rawPts) {
+      if (!rawPts || rawPts.length === 0) return [];
+
+      const valid = rawPts
+        .map(p => ({
+          ...p,
+          lat: Number(p.lat),
+          lng: Number(p.lng),
+          acc: parseFloat(String(p.akurasi || "15").replace(",", ".")) || 15,
+          tMs: parseLogTimeMs(p)
+        }))
+        .filter(p => !isNaN(p.lat) && !isNaN(p.lng) && p.acc <= MAX_ALLOWED_ACCURACY_M)
+        .sort((a, b) => a.tMs - b.tMs);
+
+      if (valid.length === 0) return [];
+
+      const noSpikes = [valid[0]];
+      for (let i = 1; i < valid.length; i++) {
+        const prev = noSpikes[noSpikes.length - 1];
+        const curr = valid[i];
+        const dtHours = Math.max((curr.tMs - prev.tMs) / 3600000, 1 / 3600);
+        const distKm = haversineKm(prev.lat, prev.lng, curr.lat, curr.lng);
+        if (distKm > 0.15 && distKm / dtHours > MAX_SPEED_KMH) {
+          continue;
+        }
+        noSpikes.push(curr);
+      }
+
+      const compressed = [];
+      let cluster = [noSpikes[0]];
+
+      const flushCluster = () => {
+        if (cluster.length === 1) {
+          compressed.push({
+            ...cluster[0],
+            stayCount: 1,
+            startTs: cluster[0].timestampGps || cluster[0].waktuRecord,
+            endTs: cluster[0].timestampGps || cluster[0].waktuRecord
+          });
+        } else {
+          let sumW = 0, sumLat = 0, sumLng = 0;
+          cluster.forEach(pt => {
+            const w = 1 / Math.max(pt.acc, 5);
+            sumW += w;
+            sumLat += pt.lat * w;
+            sumLng += pt.lng * w;
+          });
+          const first = cluster[0];
+          const last = cluster[cluster.length - 1];
+          compressed.push({
+            ...first,
+            lat: sumLat / sumW,
+            lng: sumLng / sumW,
+            tMs: last.tMs,
+            stayCount: cluster.length,
+            startTs: first.timestampGps || first.waktuRecord,
+            endTs: last.timestampGps || last.waktuRecord
+          });
+        }
+      };
+
+      for (let i = 1; i < noSpikes.length; i++) {
+        const curr = noSpikes[i];
+        const cLat = cluster.reduce((s, p) => s + p.lat, 0) / cluster.length;
+        const cLng = cluster.reduce((s, p) => s + p.lng, 0) / cluster.length;
+        const distM = haversineKm(cLat, cLng, curr.lat, curr.lng) * 1000;
+        const dynamicRadius = Math.max(STATIONARY_RADIUS_METERS, Math.min(curr.acc * 0.9, 45));
+
+        if (distM <= dynamicRadius) {
+          cluster.push(curr);
+        } else {
+          flushCluster();
+          cluster = [curr];
+        }
+      }
+      flushCluster();
+
+      return simplifyCollinearPoints(compressed, RDP_EPSILON_METERS);
+    }
+
+    function splitCleanPointsIntoTrips(cleanPts) {
+      if (!cleanPts || cleanPts.length === 0) return [];
+      const trips = [];
+      let currentTrip = [cleanPts[0]];
+
+      for (let i = 1; i < cleanPts.length; i++) {
+        const prev = cleanPts[i - 1];
+        const curr = cleanPts[i];
+        const dtMin = (curr.tMs - prev.tMs) / 60000;
+        const distKm = haversineKm(prev.lat, prev.lng, curr.lat, curr.lng);
+
+        if ((dtMin > MAX_TRIP_BREAK_MINUTES && distKm > 0.5) || distKm > MAX_TRIP_JUMP_KM) {
+          trips.push(currentTrip);
+          currentTrip = [curr];
+        } else {
+          currentTrip.push(curr);
+        }
+      }
+
+      if (currentTrip.length > 0) trips.push(currentTrip);
+      return trips;
+    }
+
+    async function fetchOsrmRoadBridge(p1, p2) {
+      const straightKm = haversineKm(p1.lat, p1.lng, p2.lat, p2.lng);
+      const straightCoords = [[p1.lat, p1.lng], [p2.lat, p2.lng]];
+
+      if (straightKm < 0.085) {
+        return {
+          latLngs: straightCoords,
+          distanceMeters: straightKm * 1000,
+          snapped: true
+        };
+      }
+
+      const coords = `${p1.lng.toFixed(6)},${p1.lat.toFixed(6)};${p2.lng.toFixed(6)},${p2.lat.toFixed(6)}`;
+      const url = `${OSRM_BASE_URL}/route/v1/driving/${coords}?overview=full&geometries=geojson&continue_straight=true`;
+
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error("OSRM Route HTTP " + resp.status);
+        const json = await resp.json();
+        if (json.code === "Ok" && Array.isArray(json.routes) && json.routes[0]?.geometry?.coordinates) {
+          const pts = json.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+          const routeKm = (Number(json.routes[0].distance) || 0) / 1000;
+
+          if (pts.length >= 2 && straightKm > 0 && routeKm <= straightKm * MAX_DETOUR_RATIO) {
+            return {
+              latLngs: pts,
+              distanceMeters: routeKm * 1000,
+              snapped: true
+            };
+          }
+        }
+      } catch (e) {}
+
+      return {
+        latLngs: straightCoords,
+        distanceMeters: straightKm * 1000,
+        snapped: true
+      };
+    }
+
+    async function fetchOsrmMatchChunk(ptsChunk) {
+      if (ptsChunk.length < 2) {
+        return {
+          latLngs: ptsChunk.map(p => [p.lat, p.lng]),
+          distanceMeters: 0,
+          snapped: false
+        };
+      }
+
+      const rawCoords = ptsChunk.map(p => [p.lat, p.lng]);
+      const rawKm = calcPolylineLengthKm(rawCoords);
+
+      const coordParam = ptsChunk.map(p => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(";");
+      const radiusParam = ptsChunk.map(() => "35").join(";");
+      const url = `${OSRM_BASE_URL}/match/v1/driving/${coordParam}?overview=full&geometries=geojson&radiuses=${radiusParam}&gaps=ignore&tidy=true`;
+
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error("OSRM Match HTTP " + resp.status);
+        const json = await resp.json();
+
+        if (json.code === "Ok" && Array.isArray(json.matchings) && json.matchings.length > 0) {
+          let merged = [];
+          let distM = 0;
+
+          for (let i = 0; i < json.matchings.length; i++) {
+            const m = json.matchings[i];
+            if (!m.geometry || !Array.isArray(m.geometry.coordinates)) continue;
+            const seg = m.geometry.coordinates.map(c => [c[1], c[0]]);
+            if (seg.length < 2) continue;
+
+            if (merged.length > 0) {
+              const lastPt = merged[merged.length - 1];
+              const nextPt = seg[0];
+              const gapM = haversineKm(lastPt[0], lastPt[1], nextPt[0], nextPt[1]) * 1000;
+              if (gapM > 35) {
+                const bridge = await fetchOsrmRoadBridge(
+                  { lat: lastPt[0], lng: lastPt[1] },
+                  { lat: nextPt[0], lng: nextPt[1] }
+                );
+                merged.push(...bridge.latLngs.slice(1));
+                distM += bridge.distanceMeters;
+              } else {
+                seg.shift();
+              }
+            }
+
+            merged.push(...seg);
+            distM += Number(m.distance) || 0;
+          }
+
+          const matchedKm = distM / 1000;
+          if (merged.length >= 2 && (rawKm === 0 || matchedKm <= rawKm * 1.75)) {
+            return { latLngs: merged, distanceMeters: distM, snapped: true };
+          }
+        }
+      } catch (e) {}
+
+      let fallbackCoords = [[ptsChunk[0].lat, ptsChunk[0].lng]];
+      let totalM = 0;
+
+      for (let i = 1; i < ptsChunk.length; i++) {
+        const prev = ptsChunk[i - 1];
+        const curr = ptsChunk[i];
+        const routed = await fetchOsrmRoadBridge(prev, curr);
+        fallbackCoords.push(...routed.latLngs.slice(1));
+        totalM += routed.distanceMeters;
+      }
+
+      return {
+        latLngs: fallbackCoords,
+        distanceMeters: totalM,
+        snapped: true
+      };
+    }
+
+    async function reconstructSmartRoadTrip(tripPts, routeMode) {
+      const rawLatLngs = tripPts.map(p => [p.lat, p.lng]);
+      const rawDistKm = calcTotalDistanceKm(tripPts);
+
+      if (routeMode !== "smart_road" || tripPts.length < 2) {
+        return { latLngs: rawLatLngs, distanceKm: rawDistKm, matched: false };
+      }
+
+      const cacheKey = `v3_${tripPts[0].pic}_${tripPts.length}_${tripPts[0].tMs}_${tripPts[tripPts.length - 1].tMs}`;
+      if (state.routeCache[cacheKey]) {
+        return state.routeCache[cacheKey];
+      }
+
+      const finalLatLngs = [];
+      let totalMeters = 0;
+      let anySnapped = false;
+
+      let denseBuffer = [tripPts[0]];
+
+      const flushDenseBuffer = async () => {
+        if (denseBuffer.length < 2) {
+          if (denseBuffer.length === 1 && finalLatLngs.length === 0) {
+            finalLatLngs.push([denseBuffer[0].lat, denseBuffer[0].lng]);
+          }
+          return;
+        }
+
+        const CHUNK = 25;
+        for (let i = 0; i < denseBuffer.length - 1; i += (CHUNK - 1)) {
+          const sub = denseBuffer.slice(i, i + CHUNK);
+          const res = await fetchOsrmMatchChunk(sub);
+          if (res.latLngs.length >= 2) {
+            if (finalLatLngs.length > 0) res.latLngs.shift();
+            finalLatLngs.push(...res.latLngs);
+            totalMeters += res.distanceMeters;
+            if (res.snapped) anySnapped = true;
+          }
+        }
+      };
+
+      for (let i = 1; i < tripPts.length; i++) {
+        const prev = tripPts[i - 1];
+        const curr = tripPts[i];
+        const gapMeters = haversineKm(prev.lat, prev.lng, curr.lat, curr.lng) * 1000;
+
+        if (gapMeters > ROUTE_BRIDGE_METERS) {
+          await flushDenseBuffer();
+
+          const bridge = await fetchOsrmRoadBridge(prev, curr);
+          if (bridge.latLngs.length >= 2) {
+            if (finalLatLngs.length > 0) bridge.latLngs.shift();
+            finalLatLngs.push(...bridge.latLngs);
+            totalMeters += bridge.distanceMeters;
+            if (bridge.snapped) anySnapped = true;
+          }
+
+          denseBuffer = [curr];
+        } else {
+          denseBuffer.push(curr);
+        }
+      }
+
+      await flushDenseBuffer();
+
+      const result = {
+        latLngs: finalLatLngs.length >= 2 ? finalLatLngs : rawLatLngs,
+        distanceKm: totalMeters > 0 ? totalMeters / 1000 : rawDistKm,
+        matched: anySnapped
+      };
+
+      state.routeCache[cacheKey] = result;
+      return result;
+    }
+
+    async function drawRouteLogsOnMap(logs) {
+      state.layers.picRoutes.clearLayers();
+      if (!logs || logs.length === 0) return;
+
+      const routeMode = document.getElementById("routeModeSelect").value || "smart_road";
+
+      const grouped = {};
+      logs.forEach(item => {
+        const cleanName = (item.pic || "").trim();
+        if (!cleanName) return;
+        const key = cleanName.toUpperCase();
+        if (!grouped[key]) grouped[key] = [];
+        grouped[key].push(item);
+      });
+
+      const allBounds = [];
+      const picKeys = Object.keys(grouped);
+
+      for (let k = 0; k < picKeys.length; k++) {
+        const picKey = picKeys[k];
+        const picLogs = grouped[picKey];
+        const picMeta = state.pics.find(p => p.pic.toUpperCase() === picKey);
+        const color = picKeys.length === 1
+          ? (picMeta ? picMeta.color : PIC_ONLINE_COLOR)
+          : (picMeta ? picMeta.routeColor : ROUTE_COLORS[k % ROUTE_COLORS.length]);
+
+        const processedPts = routeMode === "raw"
+          ? [...picLogs].sort((a, b) => parseLogTimeMs(a) - parseLogTimeMs(b)).map(p => ({ ...p, tMs: parseLogTimeMs(p), stayCount: 1 }))
+          : sanitizeAndCompressGpsPoints(picLogs);
+
+        const trips = splitCleanPointsIntoTrips(processedPts);
+        let totalPicKm = 0;
+
+        for (let t = 0; t < trips.length; t++) {
+          const tripPts = trips[t];
+          const reconstructed = await reconstructSmartRoadTrip(tripPts, routeMode);
+          const lineCoords = reconstructed.latLngs;
+          totalPicKm += reconstructed.distanceKm;
+          allBounds.push(...lineCoords);
+
+          if (lineCoords.length >= 2) {
+            L.polyline(lineCoords, {
+              color: "#0f172a",
+              weight: 6.5,
+              opacity: 0.72,
+              lineJoin: "round",
+              lineCap: "round"
+            }).addTo(state.layers.picRoutes);
+
+            const poly = L.polyline(lineCoords, {
+              color,
+              weight: 4.2,
+              opacity: 0.96,
+              lineJoin: "round",
+              lineCap: "round",
+              dashArray: reconstructed.matched ? null : "6, 5"
+            }).addTo(state.layers.picRoutes);
+
+            poly.bindPopup(`
+              <div class="popup-title" style="color:${color};">〰️ Rute: ${escapeHtml(tripPts[0].pic)}</div>
+              <div class="popup-grid">
+                <span>Segmen ke-:</span><span>${t + 1} dari ${trips.length}</span>
+                <span>Titik Bersih:</span><span>${tripPts.length} titik (dari ${picLogs.length} log)</span>
+                <span>Jarak Rute:</span><span>${reconstructed.distanceKm.toFixed(2)} km</span>
+                <span>Status Jalur:</span><span>${reconstructed.matched ? "Menempel Jalan Raya (Anti-Kotak)" : "Jejak Langsung"}</span>
+                <span>Mulai:</span><span>${escapeHtml(tripPts[0].startTs || tripPts[0].timestampGps || "-")}</span>
+                <span>Selesai:</span><span>${escapeHtml(tripPts[tripPts.length - 1].endTs || tripPts[tripPts.length - 1].timestampGps || "-")}</span>
+              </div>
+            `);
+          }
+        }
+
+        processedPts.forEach((pt, idx) => {
+          const isStart = idx === 0;
+          const isEnd = idx === processedPts.length - 1;
+          const isStay = (pt.stayCount || 1) >= 3;
+
+          if (!isStart && !isEnd && !isStay && idx % 3 !== 0) return;
+
+          const wp = L.circleMarker([pt.lat, pt.lng], {
+            renderer: state.canvasRenderer,
+            radius: isStart || isEnd ? 7 : isStay ? 5.5 : 3.5,
+            fillColor: isStart ? "#22c55e" : isEnd ? "#ef4444" : isStay ? "#f59e0b" : color,
+            color: "#ffffff",
+            weight: isStart || isEnd || isStay ? 2 : 1,
+            fillOpacity: 0.95
+          }).addTo(state.layers.picRoutes);
+
+          const tag = isStart ? " (START)" : isEnd ? " (TITIK TERAKHIR)" : isStay ? ` (BERHENTI • ${pt.stayCount} log)` : "";
+          wp.bindPopup(`
+            <div class="popup-title" style="color:${color};">${escapeHtml(pt.pic)}${tag}</div>
+            <div class="popup-grid">
+              <span>Waktu:</span><span>${escapeHtml(pt.startTs || pt.timestampGps || "-")}${pt.endTs && pt.endTs !== pt.startTs ? " s/d " + escapeHtml(pt.endTs) : ""}</span>
+              <span>Total Jarak:</span><span>${totalPicKm.toFixed(2)} km</span>
+              <span>Koordinat:</span><span>${Number(pt.lat).toFixed(5)}, ${Number(pt.lng).toFixed(5)}</span>
+              <span>Akurasi:</span><span>${escapeHtml(pt.akurasi || "-")} m</span>
+            </div>
+          `);
+        });
+      }
+
+      if (allBounds.length > 0) {
+        state.map.fitBounds(L.latLngBounds(allBounds), { padding: [55, 55], maxZoom: 15 });
+      }
+    }
+
+    function clearPicRouteHistory() {
+      state.layers.picRoutes.clearLayers();
+      const statusBox = document.getElementById("routeStatusText");
+      statusBox.style.display = "none";
+      statusBox.textContent = "";
+    }
+
+    // ============================================================
+    // HELPER UTILITIES
+    // ============================================================
+    function fitMapToData() {
+      const coords = [];
+      state.sites.forEach(s => {
+        if (s.statusCategory !== "NORMAL") coords.push([s.lat, s.lng]);
+      });
+      state.pics.forEach(p => {
+        if (p.hasCoords) coords.push([p.lat, p.lng]);
+      });
+
+      if (coords.length === 0) {
+        state.sites.slice(0, 200).forEach(s => coords.push([s.lat, s.lng]));
+      }
+
+      if (coords.length > 0) {
+        state.map.fitBounds(L.latLngBounds(coords), { padding: [45, 45], maxZoom: 13 });
+      }
+    }
+
+    function calcTotalDistanceKm(pts) {
+      let total = 0;
+      for (let i = 1; i < pts.length; i++) {
+        total += haversineKm(pts[i - 1].lat, pts[i - 1].lng, pts[i].lat, pts[i].lng);
+      }
+      return total;
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = ((lat2 - lat1) * Math.PI) / 180;
+      const dLon = ((lon2 - lon1) * Math.PI) / 180;
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos((lat1 * Math.PI) / 180) *
+          Math.cos((lat2 * Math.PI) / 180) *
+          Math.sin(dLon / 2) *
+          Math.sin(dLon / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function getInitials(name) {
+      const parts = (name || "").trim().split(/\s+/).filter(Boolean);
+      if (parts.length === 0) return "?";
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+
+    function escapeHtml(str) {
+      return (str || "")
+        .toString()
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+  </script>
+</body>
+</html>
