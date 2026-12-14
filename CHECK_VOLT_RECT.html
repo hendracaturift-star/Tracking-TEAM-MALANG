@@ -232,7 +232,7 @@
       </div>
       <div class="status-row">
         <span>2. Server / Tab iMaster MAE</span>
-        <span id="stStep2" class="badge wait">● Menunggu</span>
+        <span id="stStep2" class="badge wait">● Mengecek...</span>
       </div>
       <div class="status-row">
         <span>3. Eksekusi MML (DSP UPEU)</span>
@@ -242,7 +242,7 @@
 
     <details class="gas-bar" id="gasConfigBox">
       <summary>⚙️ Pengaturan URL Web App Google Apps Script</summary>
-      <input id="gasUrlInput" type="text" placeholder="https://script.google.com/macros/s/.../exec" />
+      <input id="gasUrlInput" type="text" placeholder="https://script.google.com/macros/s/AKfycbxHFkxWC9pu8Vpt4aePQ-iJhy3WFQG2qFNmX5eW_Okz_TIODrrPLryubExZzfQKTTJuUQ/exec" />
     </details>
 
     <label class="label" for="siteIdInput">MASUKKAN SITE ID</label>
@@ -269,10 +269,8 @@
   </div>
 
   <script>
-    // =========================================================================
     // TEMPEL URL WEB APP APPS SCRIPT (/exec) DI BAWAH INI SEBELUM COMMIT GITHUB
-    // =========================================================================
-    const DEFAULT_GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxHFkxWC9pu8Vpt4aePQ-iJhy3WFQG2qFNmX5eW_Okz_TIODrrPLryubExZzfQKTTJuUQ/exec';
+    const DEFAULT_GAS_WEBAPP_URL = '';
 
     const gasUrlInput = document.getElementById('gasUrlInput');
     const siteIdInput = document.getElementById('siteIdInput');
@@ -290,7 +288,6 @@
 
     document.getElementById('hostLabel').textContent = location.hostname || 'local';
 
-    // Muat URL GAS dari DEFAULT_GAS_WEBAPP_URL atau localStorage
     const savedGasUrl = localStorage.getItem('volt_gas_webapp_url') || DEFAULT_GAS_WEBAPP_URL;
     gasUrlInput.value = savedGasUrl;
     if (!savedGasUrl) {
@@ -298,6 +295,7 @@
     }
     gasUrlInput.addEventListener('change', () => {
       localStorage.setItem('volt_gas_webapp_url', gasUrlInput.value.trim());
+      checkRemoteServerStatus();
     });
 
     function getGasUrl() {
@@ -323,15 +321,41 @@
       return Boolean(window.__tmVoltBridgeReady || document.getElementById('tmBridgeBadge'));
     }
 
+    async function checkRemoteServerStatus() {
+      if (hasLocalTampermonkeyBridge()) return true;
+      const gasUrl = getGasUrl();
+      if (!gasUrl) {
+        setBadge(stStep1, 'err', '● URL Kosong');
+        setBadge(stStep2, 'err', '● Belum Diatur');
+        return false;
+      }
+      setBadge(stStep1, 'ok', '● GAS Aktif');
+      try {
+        const res = await fetch(`${gasUrl}${gasUrl.includes('?') ? '&' : '?'}action=status`);
+        const json = await res.json();
+        if (json && json.online) {
+          setBadge(stStep2, 'ok', '● Online (PC Siap)');
+          return true;
+        } else {
+          setBadge(stStep2, 'err', '● Offline (PC Mati)');
+          return false;
+        }
+      } catch (e) {
+        setBadge(stStep2, 'err', '● Gagal Cek Server');
+        return false;
+      }
+    }
+
     setTimeout(() => {
       if (hasLocalTampermonkeyBridge()) {
         modeBadge.textContent = '🟢 Mode Lokal PC (Bridge Tampermonkey Aktif)';
         setBadge(stStep1, 'ok', '● Terhubung');
-      } else if (getGasUrl()) {
+        setBadge(stStep2, 'ok', '● Terhubung');
+      } else {
         modeBadge.textContent = '🌐 Mode Cloud GAS (Siap APK Android / Web)';
-        setBadge(stStep1, 'ok', '● GAS Siap');
+        checkRemoteServerStatus();
       }
-    }, 1000);
+    }, 900);
 
     let activeReqId = '';
     let pollTimer = null;
@@ -358,7 +382,12 @@
         resultDetail.textContent = data.detail || 'Operasi berhasil.';
         addLog(`SUKSES: ${data.siteId} -> ${data.voltage}`);
       } else {
-        setBadge(stStep3, 'err', '● Gagal MML');
+        if (data.offline) {
+          setBadge(stStep2, 'err', '● Offline (PC Mati)');
+          setBadge(stStep3, 'err', '● Dibatalkan');
+        } else {
+          setBadge(stStep3, 'err', '● Gagal MML');
+        }
         resultCard.className = 'result-card error';
         resultHeader.style.color = '#f87171';
         resultHeader.textContent = `❌ Gagal: ${data.message || 'Eksekusi gagal'}`;
@@ -368,7 +397,6 @@
       }
     }
 
-    // Listener respon dari Bridge Tampermonkey Lokal (PC)
     window.addEventListener('TM_VOLT_RECT_RESULT', (e) => {
       const data = e && e.detail;
       if (!data || (activeReqId && data.requestId && data.requestId !== activeReqId)) return;
@@ -382,7 +410,6 @@
       showFinalResult(data);
     });
 
-    // Jalankan via Antrean Google Apps Script (APK Android / Browser terpisah)
     async function runViaGasQueue(siteId, reqId) {
       const gasUrl = getGasUrl();
       if (!gasUrl) {
@@ -390,29 +417,37 @@
       }
 
       setBadge(stStep1, 'ok', '● GAS Aktif');
-      setBadge(stStep2, 'wait', '● Mengantre...');
-      setBadge(stStep3, 'wait', '● Menunggu PC');
-      addLog(`📡 Mengirim antrean ${siteId} ke Google Apps Script...`);
+      setBadge(stStep2, 'wait', '● Cek Server PC...');
+      addLog(`📡 Mengecek koneksi PC iMaster MAE...`);
 
       const enqueueUrl = `${gasUrl}${gasUrl.includes('?') ? '&' : '?'}action=enqueue&siteId=${encodeURIComponent(siteId)}&requestId=${encodeURIComponent(reqId)}&pic=${encodeURIComponent('APP')}`;
       const res = await fetch(enqueueUrl);
       const json = await res.json();
 
       if (!json.ok) {
-        throw new Error(json.message || 'Gagal memasukkan antrean ke GAS.');
+        showFinalResult({
+          ok: false,
+          offline: Boolean(json.offline),
+          siteId: siteId,
+          message: json.message || 'Server PC iMaster MAE sedang offline.'
+        });
+        return;
       }
 
-      addLog(`⏳ Antrean diterima (${reqId}). Menunggu PC iMaster MAE...`);
+      setBadge(stStep2, 'ok', '● Online (PC Siap)');
+      setBadge(stStep3, 'wait', '● Mengantre...');
+      addLog(`⏳ Antrean diterima (${reqId}). PC iMaster MAE segera memproses...`);
+
       let lastProgress = '';
       let attempts = 0;
 
       pollTimer = setInterval(async () => {
         attempts++;
-        if (attempts > 90) { // batas ~3 menit
+        if (attempts > 60) {
           showFinalResult({
             ok: false,
             siteId: siteId,
-            message: 'Timeout menunggu PC iMaster MAE. Pastikan tab iMaster MAE di PC aktif.'
+            message: 'Timeout menunggu hasil dari PC iMaster MAE.'
           });
           return;
         }
@@ -424,7 +459,6 @@
           if (!pJson.ok) return;
 
           if (pJson.status === 'PROCESSING') {
-            setBadge(stStep2, 'ok', '● PC Terhubung');
             setBadge(stStep3, 'wait', '● Eksekusi MML');
           }
 
@@ -451,9 +485,7 @@
               detail: pJson.detail
             });
           }
-        } catch (pollErr) {
-          // Abaikan gangguan jaringan sesaat saat polling
-        }
+        } catch (pollErr) {}
       }, 2000);
     }
 
@@ -473,7 +505,6 @@
       activeReqId = reqId;
       addLog(`Memulai pengecekan ${siteId} (${reqId})...`);
 
-      // Jika Tampermonkey lokal aktif di browser PC ini, gunakan bridge lokal langsung
       if (hasLocalTampermonkeyBridge()) {
         setBadge(stStep1, 'ok', '● Terhubung');
         setBadge(stStep2, 'wait', '● Menghubungi...');
@@ -485,7 +516,6 @@
         return;
       }
 
-      // Jika di APK Android / HP / Browser tanpa Tampermonkey, gunakan antrean GAS
       try {
         await runViaGasQueue(siteId, reqId);
       } catch (err) {
@@ -504,8 +534,8 @@
       resultCard.className = 'result-card';
       logBody.innerHTML = '';
       btnCheckVolt.disabled = false;
-      setBadge(stStep2, 'wait', '● Menunggu');
       setBadge(stStep3, 'wait', '● Standby');
+      checkRemoteServerStatus();
       siteIdInput.focus();
     });
   </script>
