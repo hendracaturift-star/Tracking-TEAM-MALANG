@@ -228,7 +228,7 @@
       <div class="status-title">STATUS KONEKSI SISTEM</div>
       <div class="status-row">
         <span>1. Jalur Koneksi Aplikasi</span>
-        <span id="stStep1" class="badge ok">● Siap</span>
+        <span id="stStep1" class="badge ok">● GAS Aktif</span>
       </div>
       <div class="status-row">
         <span>2. Server / Tab iMaster MAE</span>
@@ -242,7 +242,7 @@
 
     <details class="gas-bar" id="gasConfigBox">
       <summary>⚙️ Pengaturan URL Web App Google Apps Script</summary>
-      <input id="gasUrlInput" type="text" placeholder="https://script.google.com/macros/s/AKfycbxHFkxWC9pu8Vpt4aePQ-iJhy3WFQG2qFNmX5eW_Okz_TIODrrPLryubExZzfQKTTJuUQ/exec" />
+      <input id="gasUrlInput" type="text" placeholder="https://script.google.com/macros/s/.../exec" />
     </details>
 
     <label class="label" for="siteIdInput">MASUKKAN SITE ID</label>
@@ -269,8 +269,7 @@
   </div>
 
   <script>
-    // TEMPEL URL WEB APP APPS SCRIPT (/exec) DI BAWAH INI SEBELUM COMMIT GITHUB
-    const DEFAULT_GAS_WEBAPP_URL = '';
+    const DEFAULT_GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxHFkxWC9pu8Vpt4aePQ-iJhy3WFQG2qFNmX5eW_Okz_TIODrrPLryubExZzfQKTTJuUQ/exec';
 
     const gasUrlInput = document.getElementById('gasUrlInput');
     const siteIdInput = document.getElementById('siteIdInput');
@@ -288,14 +287,18 @@
 
     document.getElementById('hostLabel').textContent = location.hostname || 'local';
 
-    const savedGasUrl = localStorage.getItem('volt_gas_webapp_url') || DEFAULT_GAS_WEBAPP_URL;
+    const savedGasUrl = (localStorage.getItem('volt_gas_webapp_url') || '').trim() || DEFAULT_GAS_WEBAPP_URL;
     gasUrlInput.value = savedGasUrl;
-    if (!savedGasUrl) {
-      document.getElementById('gasConfigBox').open = true;
-    }
-    gasUrlInput.addEventListener('change', () => {
-      localStorage.setItem('volt_gas_webapp_url', gasUrlInput.value.trim());
-      checkRemoteServerStatus();
+    localStorage.setItem('volt_gas_webapp_url', savedGasUrl);
+
+    let urlDebounce = null;
+    gasUrlInput.addEventListener('input', () => {
+      clearTimeout(urlDebounce);
+      urlDebounce = setTimeout(() => {
+        const val = gasUrlInput.value.trim();
+        if (val) localStorage.setItem('volt_gas_webapp_url', val);
+        checkRemoteServerStatus();
+      }, 600);
     });
 
     function getGasUrl() {
@@ -341,7 +344,7 @@
           return false;
         }
       } catch (e) {
-        setBadge(stStep2, 'err', '● Gagal Cek Server');
+        setBadge(stStep2, 'err', '● Gagal Cek GAS');
         return false;
       }
     }
@@ -355,7 +358,14 @@
         modeBadge.textContent = '🌐 Mode Cloud GAS (Siap APK Android / Web)';
         checkRemoteServerStatus();
       }
-    }, 900);
+    }, 600);
+
+    // Pantau status server setiap 10 detik saat standby
+    setInterval(() => {
+      if (!pollTimer && !hasLocalTampermonkeyBridge()) {
+        checkRemoteServerStatus();
+      }
+    }, 10000);
 
     let activeReqId = '';
     let pollTimer = null;
