@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <title>CEK VOLT RECTIFIER • TELKOMSEL NOP MALANG</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 55%, #020617 100%);
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 460px;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    .header h1 {
+      font-size: 22px;
+      font-weight: 800;
+      color: #22d3ee;
+      letter-spacing: 0.8px;
+    }
+
+    .header p {
+      font-size: 12.5px;
+      color: #94a3b8;
+      margin-top: 4px;
+    }
+
+    .card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Indikator Diagnostik */
+    .diag-box {
+      background: rgba(2, 6, 23, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+
+    .diag-title {
+      font-size: 11px;
+      font-weight: 800;
+      color: #94a3b8;
+      letter-spacing: 0.6px;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+
+    .diag-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      padding: 4px 0;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.15);
+    }
+
+    .diag-row:last-child {
+      border-bottom: none;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .badge-wait {
+      background: rgba(251, 191, 36, 0.18);
+      color: #fbbf24;
+      border: 1px solid rgba(251, 191, 36, 0.4);
+    }
+
+    .badge-ok {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+    }
+
+    .badge-err {
+      background: rgba(239, 68, 68, 0.2);
+      color: #f87171;
+      border: 1px solid rgba(248, 113, 113, 0.45);
+    }
+
+    .label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      height: 50px;
+      padding: 0 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(34, 211, 238, 0.5);
+      background: rgba(2, 6, 23, 0.8);
+      color: #ffffff;
+      font-size: 18px;
+      font-weight: 800;
+      text-align: center;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      outline: none;
+    }
+
+    input[type="text"]:focus {
+      border-color: #22d3ee;
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.18);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .btn-submit {
+      flex: 1;
+      height: 48px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #06b6d4 0%, #0284c7 100%);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(6, 182, 212, 0.3);
+    }
+
+    .btn-submit:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-reset {
+      height: 48px;
+      padding: 0 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(30, 41, 59, 0.8);
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Kotak Hasil Utama */
+    .result-box {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(2, 6, 23, 0.85);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      display: none;
+    }
+
+    .result-box.show {
+      display: block;
+    }
+
+    .result-box.is-error {
+      border-color: rgba(248, 113, 113, 0.6);
+      background: rgba(69, 10, 10, 0.35);
+    }
+
+    .result-box.is-success {
+      border-color: rgba(52, 211, 153, 0.6);
+      background: rgba(6, 78, 59, 0.25);
+    }
+
+    .volt-big {
+      font-size: 26px;
+      font-weight: 900;
+      color: #34d399;
+      margin: 6px 0;
+      display: block;
+    }
+
+    .raw-mml {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #020617;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      font-family: monospace;
+      font-size: 11px;
+      color: #94a3b8;
+      white-space: pre-wrap;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+
+    /* Log Diagnostik */
+    .log-box {
+      margin-top: 16px;
+      background: #020617;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .log-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #94a3b8;
+      margin-bottom: 6px;
+    }
+
+    .log-content {
+      font-family: monospace;
+      font-size: 11px;
+      line-height: 1.5;
+      color: #a7f3d0;
+      max-height: 140px;
+      overflow-y: auto;
+    }
+
+    .log-err {
+      color: #fca5a5;
+    }
+
+    .log-warn {
+      color: #fde68a;
+    }
+  </style>
+</head>
+<body>
+  <!-- ID voltRectModal dipertahankan agar langsung dikenali oleh Tampermonkey v2.3 -->
+  <div id="voltRectModal" class="container">
+    <div class="header">
+      <h1 class="modal-title">⚡ CEK VOLT RECTIFIER</h1>
+      <p>TELKOMSEL • NOP MALANG (Uji Koneksi iMaster MAE)</p>
+    </div>
+
+    <div class="card">
+      <!-- PANEL STATUS KONEKSI -->
+      <div class="diag-box">
+        <div class="diag-title">Status Koneksi Sistem</div>
+        <div class="diag-row">
+          <span>1. Tampermonkey di Halaman Ini</span>
+          <span id="stBridge" class="badge badge-wait">Memeriksa...</span>
+        </div>
+        <div class="diag-row">
+          <span>2. Komunikasi Tab iMaster MAE</span>
+          <span id="stMae" class="badge badge-wait">Menunggu Test</span>
+        </div>
+        <div class="diag-row">
+          <span>3. Eksekusi MML (DSP UPEU)</span>
+          <span id="stMml" class="badge badge-wait">Menunggu Test</span>
+        </div>
+      </div>
+
+      <label class="label" for="etVoltSiteId">MASUKKAN SITE ID</label>
+      <input
+        id="etVoltSiteId"
+        type="text"
+        maxlength="20"
+        placeholder="Contoh: BTU001"
+        autocomplete="off"
+        oninput="this.value = this.value.toUpperCase()"
+        onkeydown="if(event.key === 'Enter'){ event.preventDefault(); submitVoltRectCheck(); }"
+      />
+
+      <div class="btn-row">
+        <button id="btnSubmitVolt" type="button" class="btn-submit" onclick="submitVoltRectCheck()">
+          ⚡ CEK VOLT SEKARANG
+        </button>
+        <button type="button" class="btn-reset" onclick="resetTest()">
+          Reset
+        </button>
+      </div>
+
+      <!-- KOTAK HASIL -->
+      <div id="voltResultBox" class="result-box">
+        <div id="voltResultContent"></div>
+      </div>
+
+      <!-- LOG LANGKAH DEMI LANGKAH -->
+      <div class="log-box">
+        <div class="log-header">
+          <span>LOG DIAGNOSTIK</span>
+          <span id="currentHostLabel">-</span>
+        </div>
+        <div id="diagLog" class="log-content"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let __voltRequestTimer = null;
+    let __activeVoltRequestId = "";
+    let __bridgeDetected = false;
+
+    function addLog(msg, type = "info") {
+      const logEl = document.getElementById("diagLog");
+      const now = new Date().toLocaleTimeString("id-ID", { hour12: false });
+      const cls = type === "error" ? "log-err" : (type === "warn" ? "log-warn" : "");
+      logEl.innerHTML += `<div class="${cls}">[${now}] ${escapeHtml(msg)}</div>`;
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function setBadge(id, text, state) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = text;
+      el.className = "badge " + (state === "ok" ? "badge-ok" : state === "err" ? "badge-err" : "badge-wait");
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function markBridgeReady() {
+      if (__bridgeDetected) return;
+      __bridgeDetected = true;
+      setBadge("stBridge", "🟢 Terhubung", "ok");
+      addLog("Tampermonkey Bridge terdeteksi aktif di halaman ini.");
+    }
+
+    // Pantau injeksi badge dari Tampermonkey v2.3 (#tmBridgeBadge)
+    const badgeObserver = new MutationObserver(() => {
+      if (document.getElementById("tmBridgeBadge") || window.__tmVoltBridgeReady) {
+        markBridgeReady();
+      }
+    });
+    badgeObserver.observe(document.documentElement, { childList: true, subtree: true });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("currentHostLabel").textContent = location.hostname || "local-file";
+      addLog("Halaman siap di: " + location.href);
+
+      setTimeout(() => {
+        if (document.getElementById("tmBridgeBadge") || window.__tmVoltBridgeReady) {
+          markBridgeReady();
+        } else {
+          setBadge("stBridge", "🔴 Tidak Aktif", "err");
+          addLog("MASALAH 1: Tampermonkey belum berjalan di URL ini. Pastikan skrip Tampermonkey aktif & tab ini sudah di-refresh.", "error");
+        }
+      }, 1500);
+    });
+
+    function resetTest() {
+      clearTimeout(__voltRequestTimer);
+      __activeVoltRequestId = "";
+      const btn = document.getElementById("btnSubmitVolt");
+      btn.disabled = false;
+      btn.textContent = "⚡ CEK VOLT SEKARANG";
+      document.getElementById("voltResultBox").className = "result-box";
+      document.getElementById("diagLog").innerHTML = "";
+      setBadge("stMae", "Menunggu Test", "wait");
+      setBadge("stMml", "Menunggu Test", "wait");
+      addLog("Log di-reset. Siap melakukan pengujian ulang.");
+    }
+
+    function submitVoltRectCheck() {
+      const inputEl = document.getElementById("etVoltSiteId");
+      const siteId = inputEl.value.trim().toUpperCase();
+      const resultBox = document.getElementById("voltResultBox");
+      const resultContent = document.getElementById("voltResultContent");
+      const btnSubmit = document.getElementById("btnSubmitVolt");
+
+      if (!siteId) {
+        addLog("Masukkan Site ID terlebih dahulu.", "warn");
+        inputEl.focus();
+        return;
+      }
+
+      if (!__bridgeDetected && !document.getElementById("tmBridgeBadge")) {
+        setBadge("stBridge", "🔴 Tidak Aktif", "err");
+        resultBox.className = "result-box show is-error";
+        resultContent.innerHTML =
+          "❌ <strong>Titik Masalah: Tampermonkey di Halaman GitHub</strong><br/>" +
+          "Ekstensi Tampermonkey tidak aktif di tab ini. Pastikan ekstensi Tampermonkey menyala di Chrome dan refresh halaman ini.";
+        addLog("Dibatalkan: Tampermonkey tidak terdeteksi di tab ini.", "error");
+        return;
+      }
+
+      inputEl.value = siteId;
+      const requestId = "VOLT-" + Date.now();
+      __activeVoltRequestId = requestId;
+
+      btnSubmit.disabled = true;
+      btnSubmit.textContent = "Memproses...";
+      setBadge("stMae", "Mengirim...", "wait");
+      setBadge("stMml", "Menunggu...", "wait");
+
+      resultBox.className = "result-box show";
+      resultContent.innerHTML = `⏳ <strong>Mengirim permintaan untuk ${escapeHtml(siteId)}...</strong>`;
+      addLog(`Mengirim request ${requestId} untuk site ${siteId}...`);
+
+      const requestPayload = {
+        action: "cek_volt_rect",
+        requestId: requestId,
+        siteId: siteId,
+        pic: "GITHUB-TEST",
+        timestamp: Date.now()
+      };
+
+      document.documentElement.dataset.tmVoltRequest = JSON.stringify(requestPayload);
+      window.dispatchEvent(new CustomEvent("TM_CEK_VOLT_RECT", { detail: requestPayload }));
+      document.dispatchEvent(new CustomEvent("TM_CEK_VOLT_RECT", { detail: requestPayload }));
+
+      clearTimeout(__voltRequestTimer);
+      __voltRequestTimer = setTimeout(() => {
+        if (__activeVoltRequestId !== requestId) return;
+        btnSubmit.disabled = false;
+        btnSubmit.textContent = "⚡ CEK VOLT SEKARANG";
+        setBadge("stMml", "🔴 Timeout", "err");
+        resultBox.className = "result-box show is-error";
+        resultContent.innerHTML =
+          "⏱️ <strong>Timeout (35 detik)</strong><br/>" +
+          "Perintah sudah terkirim, tetapi iMaster MAE tidak selesai membalas. Cek panel log di pojok kanan bawah tab iMaster MAE.";
+        addLog("Timeout 35 detik menunggu hasil akhir dari iMaster MAE.", "error");
+      }, 35000);
+    }
+
+    function renderVoltRectResult(payload) {
+      if (!payload) return;
+
+      // Tangani update progres dari Tampermonkey / iMaster MAE
+      if (payload.progress) {
+        const msg = payload.message || "Memproses...";
+        addLog(msg);
+
+        if (msg.includes("iMaster MAE menerima")) {
+          setBadge("stMae", "🟢 Terhubung", "ok");
+          setBadge("stMml", "Berjalan...", "wait");
+        }
+
+        const resultBox = document.getElementById("voltResultBox");
+        const resultContent = document.getElementById("voltResultContent");
+        resultBox.className = "result-box show";
+        resultContent.innerHTML = `<strong>${escapeHtml(msg)}</strong>`;
+        return;
+      }
+
+      clearTimeout(__voltRequestTimer);
+      __activeVoltRequestId = "";
+
+      const resultBox = document.getElementById("voltResultBox");
+      const resultContent = document.getElementById("voltResultContent");
+      const btnSubmit = document.getElementById("btnSubmitVolt");
+
+      btnSubmit.disabled = false;
+      btnSubmit.textContent = "⚡ CEK VOLT SEKARANG";
+      resultBox.classList.add("show");
+
+      if (payload.ok === false) {
+        const errMsg = payload.message || payload.error || "Terjadi kesalahan.";
+        if (errMsg.includes("10.212.85.5")) {
+          setBadge("stMae", "🔴 Tidak Merespons", "err");
+          setBadge("stMml", "Gagal", "err");
+        } else {
+          setBadge("stMae", "🟢 Terhubung", "ok");
+          setBadge("stMml", "🔴 Gagal MML", "err");
+        }
+
+        resultBox.className = "result-box show is-error";
+        resultContent.innerHTML = `❌ <strong>Gagal:</strong> ${escapeHtml(errMsg)}`;
+        addLog("ERROR: " + errMsg, "error");
+        return;
+      }
+
+      setBadge("stMae", "🟢 Terhubung", "ok");
+      setBadge("stMml", "🟢 Sukses", "ok");
+
+      const siteLabel = escapeHtml(payload.siteId || document.getElementById("etVoltSiteId").value || "-");
+      const voltVal = escapeHtml(payload.voltage || payload.volt || "-");
+      const statusText = escapeHtml(payload.status || "NORMAL");
+      const rawDetail = payload.detail ? `<div class="raw-mml">${escapeHtml(payload.detail)}</div>` : "";
+
+      resultBox.className = "result-box show is-success";
+      resultContent.innerHTML =
+        `<div>✅ <strong>Hasil Cek Volt • ${siteLabel}</strong> (${statusText})</div>` +
+        `<span class="volt-big">${voltVal}</span>` +
+        rawDetail;
+
+      addLog(`SUKSES: ${siteLabel} -> ${voltVal}`);
+    }
+
+    window.addEventListener("TM_VOLT_RECT_RESULT", (e) => renderVoltRectResult(e && e.detail));
+    document.addEventListener("TM_VOLT_RECT_RESULT", (e) => renderVoltRectResult(e && e.detail));
+
+    const respObserver = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        if (m.type === "attributes" && m.attributeName === "data-tm-volt-response") {
+          const raw = document.documentElement.dataset.tmVoltResponse;
+          if (!raw) continue;
+          try {
+            renderVoltRectResult(JSON.parse(raw));
+          } catch (err) {}
+        }
+      }
+    });
+    respObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-tm-volt-response"]
+    });
+  </script>
+</body>
+</html>
