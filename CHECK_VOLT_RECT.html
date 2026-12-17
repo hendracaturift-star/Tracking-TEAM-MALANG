@@ -53,6 +53,53 @@
       );
     }
 
+    /* Toast notifikasi mengambang */
+    .toast-notif {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translate(-50%, -140%);
+      width: calc(100% - 28px);
+      max-width: 440px;
+      z-index: 9999;
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.4;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.28s ease, opacity 0.28s ease;
+    }
+    .toast-notif.show {
+      transform: translate(-50%, 0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .toast-notif.busy {
+      background: rgba(124, 45, 18, 0.92);
+      border: 1px solid rgba(251, 146, 60, 0.85);
+      color: #ffedd5;
+    }
+    .toast-notif.ready {
+      background: rgba(6, 78, 59, 0.92);
+      border: 1px solid rgba(52, 211, 153, 0.85);
+      color: #d1fae5;
+    }
+    .toast-notif.refreshing {
+      background: rgba(12, 74, 110, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.85);
+      color: #e0f2fe;
+    }
+    .toast-notif.error {
+      background: rgba(127, 29, 29, 0.92);
+      border: 1px solid rgba(248, 113, 113, 0.85);
+      color: #fee2e2;
+    }
+
     .header {
       text-align: center;
       margin-bottom: 16px;
@@ -176,31 +223,6 @@
       color: #fee2e2;
     }
 
-    .gas-bar {
-      margin-bottom: 12px;
-      background: rgba(5, 11, 24, 0.48);
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      border-radius: 10px;
-      padding: 8px 10px;
-    }
-    .gas-bar summary {
-      font-size: 11px;
-      color: #cbd5e1;
-      cursor: pointer;
-      font-weight: 600;
-    }
-    .gas-bar input {
-      width: 100%;
-      margin-top: 8px;
-      padding: 8px 10px;
-      border-radius: 8px;
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      background: rgba(2, 6, 23, 0.68);
-      color: #e2e8f0;
-      font-size: 12px;
-      outline: none;
-    }
-
     .label {
       display: block;
       font-size: 11px;
@@ -219,12 +241,21 @@
       font-size: 15px;
       font-weight: 700;
       outline: none;
-      margin-bottom: 10px;
+      margin-bottom: 4px;
     }
     .pic-input::placeholder { color: #94a3b8; font-weight: 500; }
     .pic-input:focus {
       border-color: #38bdf8;
       box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+    }
+    .pic-hint {
+      font-size: 11px;
+      color: #fcd34d;
+      margin-bottom: 10px;
+      min-height: 15px;
+    }
+    .pic-hint.ok {
+      color: #6ee7b7;
     }
 
     .site-input {
@@ -261,9 +292,11 @@
       cursor: pointer;
       letter-spacing: 0.4px;
       box-shadow: 0 6px 18px rgba(2, 132, 199, 0.35);
+      transition: opacity 0.2s ease, filter 0.2s ease;
     }
     .btn-primary:disabled {
-      opacity: 0.58;
+      opacity: 0.48;
+      filter: grayscale(0.45);
       cursor: not-allowed;
       box-shadow: none;
     }
@@ -299,8 +332,38 @@
       background: rgba(127, 29, 29, 0.55);
       border: 1px solid rgba(248, 113, 113, 0.75);
     }
-    .result-header { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
-    .result-volt { font-size: 28px; font-weight: 900; color: #6ee7b7; margin-bottom: 8px; }
+    .result-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .result-header {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+    .btn-copy {
+      background: rgba(15, 23, 42, 0.72);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .btn-copy:active { opacity: 0.8; }
+
+    .result-volt {
+      font-size: 28px;
+      font-weight: 900;
+      color: #6ee7b7;
+      margin-bottom: 8px;
+    }
     .result-detail {
       background: rgba(2, 6, 23, 0.68);
       border: 1px solid rgba(148, 163, 184, 0.25);
@@ -329,7 +392,7 @@
       margin-bottom: 6px;
     }
     .log-body {
-      height: 120px;
+      height: 115px;
       overflow-y: auto;
       font-family: Consolas, monospace;
       font-size: 11px;
@@ -343,6 +406,8 @@
     <img id="bgImage" alt="" referrerpolicy="no-referrer" />
   </div>
   <div class="bg-overlay"></div>
+
+  <div id="toastNotif" class="toast-notif" role="status" aria-live="polite"></div>
 
   <div class="header">
     <h1>⚡ CEK VOLT RECTIFIER</h1>
@@ -373,24 +438,23 @@
     <div id="busyBanner" class="notice-banner"></div>
     <div id="readyBanner" class="notice-banner"></div>
 
-    <details class="gas-bar" id="gasConfigBox">
-      <summary>⚙️ Pengaturan URL Web App Google Apps Script</summary>
-      <input id="gasUrlInput" type="text" placeholder="https://script.google.com/macros/s/.../exec" />
-    </details>
-
     <label class="label" for="picInput">NAMA PIC / TEAM</label>
-    <input id="picInput" class="pic-input" type="text" placeholder="Contoh: Hendra / Tim 1" maxlength="40" autocomplete="name" />
+    <input id="picInput" class="pic-input" type="text" placeholder="Wajib isi nama PIC (mis: Catur)" maxlength="40" autocomplete="name" />
+    <div id="picHint" class="pic-hint">Isi Nama PIC terlebih dahulu untuk mengaktifkan tombol cek.</div>
 
     <label class="label" for="siteIdInput">MASUKKAN SITE ID</label>
     <input id="siteIdInput" class="site-input" type="text" placeholder="BTU001" autocomplete="off" />
 
     <div class="btn-row">
-      <button id="btnCheckVolt" class="btn-primary">⚡ CEK VOLT SEKARANG</button>
+      <button id="btnCheckVolt" class="btn-primary" disabled>ISI NAMA PIC DULU</button>
       <button id="btnReset" class="btn-reset">Reset</button>
     </div>
 
     <div id="resultCard" class="result-card">
-      <div id="resultHeader" class="result-header"></div>
+      <div class="result-top">
+        <div id="resultHeader" class="result-header"></div>
+        <button id="btnCopyResult" class="btn-copy" type="button" style="display:none;">Salin Hasil</button>
+      </div>
       <div id="resultVolt" class="result-volt"></div>
       <div id="resultDetail" class="result-detail"></div>
     </div>
@@ -405,7 +469,7 @@
   </div>
 
   <script>
-    const DEFAULT_GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxHFkxWC9pu8Vpt4aePQ-iJhy3WFQG2qFNmX5eW_Okz_TIODrrPLryubExZzfQKTTJuUQ/exec';
+    const GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxHFkxWC9pu8Vpt4aePQ-iJhy3WFQG2qFNmX5eW_Okz_TIODrrPLryubExZzfQKTTJuUQ/exec';
     const DRIVE_BG_FILE_ID = '17gB91OZMjl_fONY4AWs9ax9Y8Z6H5FGi';
     const BG_FALLBACK_URLS = [
       `https://drive.google.com/thumbnail?id=${DRIVE_BG_FILE_ID}&sz=w1600`,
@@ -428,13 +492,15 @@
       img.src = BG_FALLBACK_URLS[0];
     })();
 
-    const gasUrlInput = document.getElementById('gasUrlInput');
     const picInput = document.getElementById('picInput');
+    const picHint = document.getElementById('picHint');
     const siteIdInput = document.getElementById('siteIdInput');
     const btnCheckVolt = document.getElementById('btnCheckVolt');
     const btnReset = document.getElementById('btnReset');
+    const btnCopyResult = document.getElementById('btnCopyResult');
     const busyBanner = document.getElementById('busyBanner');
     const readyBanner = document.getElementById('readyBanner');
+    const toastNotif = document.getElementById('toastNotif');
     const resultCard = document.getElementById('resultCard');
     const resultHeader = document.getElementById('resultHeader');
     const resultVolt = document.getElementById('resultVolt');
@@ -447,15 +513,74 @@
 
     document.getElementById('hostLabel').textContent = location.hostname || 'local';
 
-    const savedGasUrl = (localStorage.getItem('volt_gas_webapp_url') || '').trim() || DEFAULT_GAS_WEBAPP_URL;
-    gasUrlInput.value = savedGasUrl;
-    localStorage.setItem('volt_gas_webapp_url', savedGasUrl);
-
+    // Berbagi kunci localStorage dengan halaman Cek VSWR agar nama PIC otomatis sinkron
     const savedPic = (localStorage.getItem('volt_pic_name') || '').trim();
     if (savedPic) picInput.value = savedPic;
 
+    let activeReqId = '';
+    let activeResetId = '';
+    let lastReadyNotifiedId = '';
+    let lastBusyNotifKey = '';
+    let lastResetToastId = '';
+    let lastCopyText = '';
+    let pollTimer = null;
+    let resetPollTimer = null;
+    let toastTimer = null;
+    let serverBusyByOther = false;
+    let serverActivePic = '';
+    let serverActiveSite = '';
+    let serverActiveCmd = '';
+    let serverResetting = false;
+
+    function getPicName() {
+      return (picInput.value || '').trim();
+    }
+
+    function updatePicHint() {
+      const pic = getPicName();
+      if (pic) {
+        picHint.textContent = `Aktif sebagai: ${pic}`;
+        picHint.className = 'pic-hint ok';
+      } else {
+        picHint.textContent = 'Isi Nama PIC terlebih dahulu untuk mengaktifkan tombol cek.';
+        picHint.className = 'pic-hint';
+      }
+    }
+
+    function syncCheckButtonState() {
+      updatePicHint();
+      if (activeReqId) {
+        btnCheckVolt.disabled = true;
+        btnCheckVolt.textContent = '⏳ SEDANG MENGECEK...';
+        return;
+      }
+      if (serverResetting || resetPollTimer) {
+        btnCheckVolt.disabled = true;
+        btnCheckVolt.textContent = '🔄 REFRESH TAB PC...';
+        return;
+      }
+      if (serverBusyByOther) {
+        btnCheckVolt.disabled = true;
+        btnCheckVolt.textContent = `⏳ Dipakai: ${serverActivePic || 'TEAM LAIN'}`;
+        return;
+      }
+      if (!getPicName()) {
+        btnCheckVolt.disabled = true;
+        btnCheckVolt.textContent = 'ISI NAMA PIC DULU';
+        return;
+      }
+      btnCheckVolt.disabled = false;
+      btnCheckVolt.textContent = '⚡ CEK VOLT SEKARANG';
+    }
+
     picInput.addEventListener('input', () => {
-      localStorage.setItem('volt_pic_name', picInput.value.trim());
+      const val = getPicName();
+      if (val) {
+        localStorage.setItem('volt_pic_name', val);
+      } else {
+        localStorage.removeItem('volt_pic_name');
+      }
+      syncCheckButtonState();
     });
 
     siteIdInput.addEventListener('keydown', (e) => {
@@ -463,34 +588,6 @@
         btnCheckVolt.click();
       }
     });
-
-    let urlDebounce = null;
-    gasUrlInput.addEventListener('input', () => {
-      clearTimeout(urlDebounce);
-      urlDebounce = setTimeout(() => {
-        const val = gasUrlInput.value.trim();
-        if (val) localStorage.setItem('volt_gas_webapp_url', val);
-        checkRemoteServerStatus();
-      }, 600);
-    });
-
-    let activeReqId = '';
-    let activeResetId = '';
-    let lastReadyNotifiedId = '';
-    let pollTimer = null;
-    let resetPollTimer = null;
-    let serverBusyByOther = false;
-    let serverActivePic = '';
-    let serverActiveSite = '';
-    let serverResetting = false;
-
-    function getGasUrl() {
-      return (gasUrlInput.value || DEFAULT_GAS_WEBAPP_URL || '').trim();
-    }
-
-    function getPicName() {
-      return (picInput.value || '').trim();
-    }
 
     function buildUrl(base, params) {
       const qs = Object.entries(params)
@@ -537,6 +634,16 @@
       el.textContent = text;
     }
 
+    function showToast(type, text, durationMs = 4500) {
+      if (!text) return;
+      clearTimeout(toastTimer);
+      toastNotif.className = `toast-notif ${type} show`;
+      toastNotif.textContent = text;
+      toastTimer = setTimeout(() => {
+        toastNotif.classList.remove('show');
+      }, durationMs);
+    }
+
     function notifyReadyFeedback() {
       try {
         if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
@@ -560,29 +667,51 @@
       } catch (e) {}
     }
 
+    function cleanVoltDetail(rawText) {
+      let txt = String(rawText || '').trim();
+      const endMatch = txt.match(/-{3,}\s*END\b/i);
+      if (endMatch && endMatch.index >= 0) {
+        txt = txt.slice(0, endMatch.index + endMatch[0].length).trim();
+      } else {
+        const uiIdx = txt.search(/\n\s*Command Editor\b/i);
+        if (uiIdx >= 0) txt = txt.slice(0, uiIdx).trim();
+      }
+      return txt;
+    }
+
     function hasLocalTampermonkeyBridge() {
       return Boolean(window.__tmVoltBridgeReady || document.getElementById('tmBridgeBadge'));
     }
 
-    function syncCheckButtonState() {
-      if (activeReqId) {
-        btnCheckVolt.disabled = true;
-        btnCheckVolt.textContent = '⏳ SEDANG MENGECEK...';
-        return;
+    btnCopyResult.addEventListener('click', async () => {
+      if (!lastCopyText) return;
+      let copied = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(lastCopyText);
+          copied = true;
+        }
+      } catch (e) {}
+
+      if (!copied) {
+        const ta = document.createElement('textarea');
+        ta.value = lastCopyText;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          copied = document.execCommand('copy');
+        } catch (e) {}
+        document.body.removeChild(ta);
       }
-      if (serverResetting || resetPollTimer) {
-        btnCheckVolt.disabled = true;
-        btnCheckVolt.textContent = '🔄 REFRESH TAB PC...';
-        return;
+
+      if (copied) {
+        btnCopyResult.textContent = 'Tersalin ✓';
+        showToast('ready', '✅ Hasil Volt disalin ke clipboard.', 2500);
+        setTimeout(() => { btnCopyResult.textContent = 'Salin Hasil'; }, 1800);
       }
-      if (serverBusyByOther) {
-        btnCheckVolt.disabled = true;
-        btnCheckVolt.textContent = `⏳ Dipakai: ${serverActivePic || 'TEAM LAIN'}`;
-        return;
-      }
-      btnCheckVolt.disabled = false;
-      btnCheckVolt.textContent = '⚡ CEK VOLT SEKARANG';
-    }
+    });
 
     function applyServerStatus(json) {
       if (!json || !json.ok) {
@@ -595,6 +724,8 @@
         serverResetting = false;
         serverActivePic = '';
         serverActiveSite = '';
+        serverActiveCmd = '';
+        lastBusyNotifKey = '';
         setBadge(stStep2, 'err', '● Offline (PC Mati)');
         setBanner(busyBanner, '', '');
         syncCheckButtonState();
@@ -608,12 +739,13 @@
         serverActivePic = json.resetPic || '';
         setBadge(stStep2, 'wait', '● Refreshing PC...');
         setBanner(busyBanner, '', '');
+        const resetMsg = `🔄 Tab PC server sedang di-refresh oleh ${json.resetPic || 'team lain'}. Tunggu notifikasi READY...`;
         if (!resetPollTimer) {
-          setBanner(
-            readyBanner,
-            'refreshing',
-            `🔄 Tab PC server sedang di-refresh oleh ${json.resetPic || 'team lain'}. Tunggu notifikasi READY...`
-          );
+          setBanner(readyBanner, 'refreshing', resetMsg);
+          if (json.resetId && json.resetId !== lastResetToastId) {
+            lastResetToastId = json.resetId;
+            showToast('refreshing', resetMsg, 5000);
+          }
         }
         syncCheckButtonState();
         return true;
@@ -621,41 +753,54 @@
 
       serverResetting = false;
 
-      // Ada team lain yang masih running (DSP UPEU maupun DSP VSWR)
+      // Ada team lain sedang memakai server (baik DSP UPEU maupun DSP VSWR)
       if (json.busy && json.activeRequestId !== activeReqId) {
         serverBusyByOther = true;
         serverActivePic = json.activePic || 'TEAM LAIN';
         serverActiveSite = json.activeSiteId || '-';
-        const cmdLabel = json.activeCommandType || 'DSP UPEU';
+        serverActiveCmd = json.activeCommandType || 'DSP UPEU';
         const sec = Number(json.elapsedSec || 0);
+        const notifMsg = `⚠️ Server sedang dipakai oleh ${serverActivePic} untuk cek ${serverActiveCmd} site ${serverActiveSite} (${sec} dtk). Tunggu selesai agar tidak tabrakan.`;
 
         setBadge(stStep2, 'busy', `● Dipakai: ${serverActivePic}`);
         setBanner(readyBanner, '', '');
-        setBanner(
-          busyBanner,
-          'busy',
-          `⚠️ Server sedang dipakai oleh ${serverActivePic} untuk cek ${cmdLabel} site ${serverActiveSite} (${sec} dtk). Tunggu selesai agar tidak tabrakan.`
-        );
+        setBanner(busyBanner, 'busy', notifMsg);
+
+        const busyKey = `${serverActivePic}|${serverActiveSite}|${serverActiveCmd}`;
+        if (busyKey !== lastBusyNotifKey) {
+          lastBusyNotifKey = busyKey;
+          showToast('busy', `⚠️ ${serverActivePic} sedang cek ${serverActiveCmd} (${serverActiveSite}). Tunggu selesai.`, 5500);
+          addLog(`Server sedang dipakai ${serverActivePic} (${serverActiveCmd} • ${serverActiveSite})`, 'warn');
+        }
         syncCheckButtonState();
         return true;
       }
 
-      // Server bebas / siap digunakan
+      // Server bebas / kembali siap digunakan
+      const wasBusy = Boolean(lastBusyNotifKey);
+      lastBusyNotifKey = '';
       serverBusyByOther = false;
       serverActivePic = '';
       serverActiveSite = '';
+      serverActiveCmd = '';
       setBanner(busyBanner, '', '');
 
       if (json.resetStatus === 'READY') {
         setBadge(stStep2, 'ok', '● Online (READY)');
         if (!activeReqId) setBadge(stStep3, 'ok', '● READY');
         if (json.resetId && json.resetId !== lastReadyNotifiedId && !resetPollTimer) {
-          setBanner(readyBanner, 'ready', `✅ ${json.resetMessage || 'Tab MML sudah refresh dan READY digunakan.'}`);
+          const readyTxt = `✅ ${json.resetMessage || 'Tab MML sudah refresh dan READY digunakan.'}`;
+          setBanner(readyBanner, 'ready', readyTxt);
+          showToast('ready', readyTxt, 4500);
         }
       } else {
         setBadge(stStep2, 'ok', '● Online (PC Siap)');
         if (!resetPollTimer && !lastReadyNotifiedId && readyBanner.classList.contains('refreshing')) {
           setBanner(readyBanner, '', '');
+        }
+        if (wasBusy && !activeReqId) {
+          showToast('ready', '✅ Server sudah kosong dan siap dipakai!', 3500);
+          addLog('Server kembali kosong & siap digunakan.', 'ok');
         }
       }
 
@@ -664,17 +809,11 @@
     }
 
     async function checkRemoteServerStatus() {
-      const gasUrl = getGasUrl();
-      if (!gasUrl) {
-        setBadge(stStep1, 'err', '● URL Kosong');
-        setBadge(stStep2, 'err', '● Belum Diatur');
-        return false;
-      }
       if (!hasLocalTampermonkeyBridge()) {
         setBadge(stStep1, 'ok', '● GAS Aktif');
       }
       try {
-        const json = await fetchJsonNoCache(buildUrl(gasUrl, { action: 'status' }), 7000);
+        const json = await fetchJsonNoCache(buildUrl(GAS_WEBAPP_URL, { action: 'status' }), 7000);
         return applyServerStatus(json);
       } catch (e) {
         if (!hasLocalTampermonkeyBridge()) {
@@ -684,6 +823,7 @@
       }
     }
 
+    syncCheckButtonState();
     setTimeout(() => {
       if (hasLocalTampermonkeyBridge()) {
         modeBadge.textContent = '🟢 Mode Lokal PC (Bridge Tampermonkey Aktif)';
@@ -695,7 +835,7 @@
       checkRemoteServerStatus();
     }, 600);
 
-    // Pantau status server & nama PIC aktif setiap 5 detik saat standby
+    // Pantau status pemakaian server (UPEU & VSWR) setiap 5 detik saat standby
     setInterval(() => {
       if (!pollTimer && !resetPollTimer) {
         checkRemoteServerStatus();
@@ -721,38 +861,49 @@
       activeReqId = '';
 
       if (data.ok) {
+        const voltText = data.voltage || data.result || '-';
         setBadge(stStep2, 'ok', '● Online (PC Siap)');
         setBadge(stStep3, 'ok', '● Sukses');
         resultCard.className = 'result-card success';
         resultHeader.style.color = '#6ee7b7';
         resultHeader.textContent = `✅ Hasil Cek Volt • ${data.siteId} (${data.status || 'NORMAL (DSP UPEU)'})`;
         resultVolt.style.display = 'block';
-        resultVolt.textContent = data.voltage || data.result || '-';
-        resultDetail.textContent = data.detail || 'Operasi berhasil.';
-        addLog(`SUKSES: ${data.siteId} -> ${data.voltage || data.result}`, 'ok');
+        resultVolt.textContent = voltText;
+        resultDetail.textContent = cleanVoltDetail(data.detail) || 'Operasi berhasil.';
+        lastCopyText = `${data.siteId} = ${voltText}`;
+        btnCopyResult.style.display = 'inline-block';
+        btnCopyResult.textContent = 'Salin Hasil';
+        addLog(`SUKSES: ${data.siteId} -> ${voltText}`, 'ok');
+        showToast('ready', `✅ Cek Volt ${data.siteId}: ${voltText}`, 3500);
       } else {
+        btnCopyResult.style.display = 'none';
+        lastCopyText = '';
+
         if (data.offline) {
           setBadge(stStep2, 'err', '● Offline (PC Mati)');
           setBadge(stStep3, 'err', '● Dibatalkan');
         } else if (data.busy) {
-          setBadge(stStep2, 'busy', `● Dipakai: ${data.activePic || 'TEAM LAIN'}`);
+          const activeName = data.activePic || 'TEAM LAIN';
+          setBadge(stStep2, 'busy', `● Dipakai: ${activeName}`);
           setBadge(stStep3, 'wait', '● Menunggu');
           serverBusyByOther = !data.resetting;
           serverResetting = Boolean(data.resetting);
-          serverActivePic = data.activePic || 'TEAM LAIN';
+          serverActivePic = activeName;
           setBanner(busyBanner, 'busy', `⚠️ ${data.message || 'Server sedang dipakai team lain.'}`);
+          showToast('busy', `⚠️ ${data.message || `Server sedang dipakai oleh ${activeName}.`}`, 5000);
         } else if (data.cancelled) {
           setBadge(stStep3, 'wait', '● Dibatalkan');
         } else {
           setBadge(stStep3, 'err', '● Gagal MML');
         }
+
         resultCard.className = 'result-card error';
         resultHeader.style.color = '#fca5a5';
         resultHeader.textContent = data.busy
           ? `⏳ Server Sedang Dipakai (${data.activePic || 'TEAM LAIN'})`
           : `❌ Gagal: ${data.message || 'Eksekusi gagal'}`;
         resultVolt.style.display = 'none';
-        resultDetail.textContent = data.detail || data.message || '';
+        resultDetail.textContent = cleanVoltDetail(data.detail) || data.message || '';
         addLog(`${data.busy ? 'INFO' : 'ERROR'}: ${data.message || 'Eksekusi gagal'}`, data.busy ? 'warn' : 'err');
       }
 
@@ -776,16 +927,11 @@
     });
 
     async function runViaGasQueue(siteId, reqId, pic) {
-      const gasUrl = getGasUrl();
-      if (!gasUrl) {
-        throw new Error('URL Web App Google Apps Script belum diisi.');
-      }
-
       setBadge(stStep1, 'ok', '● GAS Aktif');
       setBadge(stStep2, 'wait', '● Cek Server PC...');
       addLog(`📡 Mengecek koneksi PC iMaster MAE (PIC: ${pic})...`);
 
-      const enqueueUrl = buildUrl(gasUrl, {
+      const enqueueUrl = buildUrl(GAS_WEBAPP_URL, {
         action: 'enqueue',
         siteId,
         requestId: reqId,
@@ -829,7 +975,7 @@
 
         try {
           const pJson = await fetchJsonNoCache(
-            buildUrl(gasUrl, { action: 'poll', requestId: reqId }),
+            buildUrl(GAS_WEBAPP_URL, { action: 'poll', requestId: reqId }),
             8000
           );
           if (!pJson.ok) return;
@@ -874,12 +1020,11 @@
     }
 
     async function runResetAndWaitReady() {
-      const gasUrl = getGasUrl();
       const pic = getPicName() || 'TEAM / APK';
 
       if (serverBusyByOther && serverActivePic) {
         const confirmReset = confirm(
-          `Server sedang dipakai oleh ${serverActivePic}${serverActiveSite ? ` (${serverActiveSite})` : ''}.\nYakin ingin membatalkan & me-refresh tab PC server?`
+          `Server sedang dipakai oleh ${serverActivePic}${serverActiveCmd ? ` untuk ${serverActiveCmd}` : ''}${serverActiveSite ? ` (${serverActiveSite})` : ''}.\nYakin ingin membatalkan & me-refresh tab PC server?`
         );
         if (!confirmReset) return;
       }
@@ -887,16 +1032,13 @@
       stopPolling();
       stopResetPolling();
       activeReqId = '';
+      lastReadyNotifiedId = '';
       siteIdInput.value = '';
       resultCard.className = 'result-card';
+      btnCopyResult.style.display = 'none';
+      lastCopyText = '';
       logBody.innerHTML = '';
       setBanner(busyBanner, '', '');
-
-      if (!gasUrl) {
-        setBanner(readyBanner, 'error', '❌ URL Web App GAS belum diisi.');
-        syncCheckButtonState();
-        return;
-      }
 
       const resetId = 'RST-' + Date.now() + '-' + Math.floor(Math.random() * 900 + 100);
       activeResetId = resetId;
@@ -911,7 +1053,7 @@
 
       try {
         const json = await fetchJsonNoCache(
-          buildUrl(gasUrl, { action: 'reset', pic, resetId }),
+          buildUrl(GAS_WEBAPP_URL, { action: 'reset', pic, resetId }),
           10000
         );
 
@@ -930,6 +1072,7 @@
           setBadge(stStep2, 'err', '● Offline (PC Mati)');
           setBadge(stStep3, 'wait', '● Standby');
           setBanner(readyBanner, 'error', '⚠️ Antrean dibersihkan, tetapi PC iMaster MAE sedang OFFLINE.');
+          showToast('error', '⚠️ PC iMaster MAE sedang OFFLINE.', 4000);
           addLog('PC server OFFLINE. Nyalakan tab MML di PC terlebih dahulu.', 'warn');
           syncCheckButtonState();
           return;
@@ -957,7 +1100,7 @@
 
           try {
             const rs = await fetchJsonNoCache(
-              buildUrl(gasUrl, { action: 'reset_status', resetId }),
+              buildUrl(GAS_WEBAPP_URL, { action: 'reset_status', resetId }),
               8000
             );
             if (!rs || !rs.ok) return;
@@ -973,7 +1116,9 @@
               lastReadyNotifiedId = rs.resetId || resetId;
               setBadge(stStep2, 'ok', '● Online (READY)');
               setBadge(stStep3, 'ok', '● READY');
-              setBanner(readyBanner, 'ready', `✅ READY! ${rs.message || 'Tab MML di PC server sudah selesai refresh dan siap digunakan.'}`);
+              const readyText = `✅ READY! ${rs.message || 'Tab MML di PC server sudah selesai refresh dan siap digunakan.'}`;
+              setBanner(readyBanner, 'ready', readyText);
+              showToast('ready', readyText, 4500);
               addLog('✅ Server READY! Tab MML sudah siap menerima pengecekan.', 'ok');
               notifyReadyFeedback();
               syncCheckButtonState();
@@ -1001,7 +1146,8 @@
     btnCheckVolt.addEventListener('click', async () => {
       const pic = getPicName();
       if (!pic) {
-        setBanner(readyBanner, 'error', '⚠️ Nama PIC wajib diisi terlebih dahulu agar tim lain bisa melihat status pemakaian.');
+        syncCheckButtonState();
+        showToast('error', '⚠️ Isi Nama PIC terlebih dahulu!', 3500);
         picInput.focus();
         return;
       }
@@ -1013,12 +1159,14 @@
       }
 
       if (serverResetting || resetPollTimer) {
-        setBanner(readyBanner, 'refreshing', '🔄 Tunggu hingga tab PC selesai refresh dan status READY muncul.');
+        showToast('refreshing', '🔄 Tunggu hingga tab PC selesai refresh dan status READY muncul.', 3500);
         return;
       }
 
       if (serverBusyByOther) {
-        setBanner(busyBanner, 'busy', `⚠️ Server sedang dipakai oleh ${serverActivePic || 'TEAM LAIN'}. Tunggu hingga selesai.`);
+        const msg = `⚠️ Server sedang dipakai oleh ${serverActivePic || 'TEAM LAIN'} (${serverActiveCmd || 'MML'}). Tunggu hingga selesai.`;
+        setBanner(busyBanner, 'busy', msg);
+        showToast('busy', msg, 4000);
         return;
       }
 
@@ -1026,6 +1174,8 @@
       lastReadyNotifiedId = '';
       setBanner(readyBanner, '', '');
       resultCard.className = 'result-card';
+      btnCopyResult.style.display = 'none';
+      lastCopyText = '';
       logBody.innerHTML = '';
 
       const reqId = 'VOLT-' + Date.now() + '-' + Math.floor(Math.random() * 900 + 100);
