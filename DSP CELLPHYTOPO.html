@@ -405,7 +405,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      margin-bottom: 10px;
+      margin-bottom: 0;
     }
     .topo-header-box {
       display: flex;
@@ -479,7 +479,10 @@
       white-space: nowrap;
     }
 
+    /* Hanya ditampilkan saat status ERROR / informasi kegagalan */
     .result-detail {
+      display: none;
+      margin-top: 10px;
       background: rgba(2, 6, 23, 0.72);
       border: 1px solid rgba(148, 163, 184, 0.25);
       border-radius: 8px;
@@ -487,7 +490,8 @@
       font-family: Consolas, monospace;
       font-size: 11px;
       color: #e2e8f0;
-      white-space: pre;
+      white-space: pre-wrap;
+      word-break: break-word;
       max-height: 170px;
       overflow: auto;
       -webkit-overflow-scrolling: touch;
@@ -515,20 +519,6 @@
       font-size: 11px;
       line-height: 1.45;
       color: #bae6fd;
-    }
-    .log-topo-block {
-      margin-top: 6px;
-      padding: 8px;
-      border-radius: 6px;
-      background: rgba(2, 6, 23, 0.65);
-      border: 1px solid rgba(52, 211, 153, 0.28);
-      color: #e2e8f0;
-      font-family: Consolas, 'SFMono-Regular', Menlo, monospace;
-      font-size: 10.5px;
-      line-height: 1.45;
-      white-space: pre;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
     }
   </style>
 </head>
@@ -749,15 +739,6 @@
       logBody.scrollTop = logBody.scrollHeight;
     }
 
-    function addTopoLog(formattedText) {
-      if (!formattedText) return;
-      const block = document.createElement('div');
-      block.className = 'log-topo-block';
-      block.textContent = formattedText;
-      logBody.appendChild(block);
-      logBody.scrollTop = logBody.scrollHeight;
-    }
-
     function setBadge(el, type, text) {
       el.className = 'badge ' + type;
       el.textContent = text;
@@ -812,9 +793,10 @@
 
     /* =====================================================================
      * FORMATTER HASIL DSP CELLPHYTOPO
-     * Header  : E_BTU003_Dermo        2026-12-18 22:15:34
-     * Tabel   : eNodeB ID | Local Cell ID | RF Module Information |
-     *           Connected BBP Port Information | Served BBP Information
+     * Header : E_BTU003_Dermo        2026-12-18 22:15:34
+     * Tabel  : eNodeB ID | Local Cell ID | RF Module Information |
+     *          Connected BBP Port Information | Served BBP Information |
+     *          Serving BBP Type
      * ===================================================================== */
 
     const TOPO_DEFAULT_HEADERS = [
@@ -822,7 +804,8 @@
       'Local Cell ID',
       'RF Module Information',
       'Connected BBP Port Information',
-      'Served BBP Information'
+      'Served BBP Information',
+      'Serving BBP Type'
     ];
 
     function formatLocalTimestamp() {
@@ -831,13 +814,47 @@
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
     }
 
-    function splitMmlRow(line) {
-      if (line.includes('\t')) {
-        return line.split(/\t+/).map(p => p.trim()).filter(Boolean);
+    function findTopoColIndices(cols) {
+      const arr = cols.map(c => String(c || '').replace(/\u00a0/g, ' ').trim());
+      let iEnb = arr.findIndex(c => /(?:enodeb|gnodeb)\s*id/i.test(c) && !/\bdu\b/i.test(c));
+      if (iEnb === -1) {
+        iEnb = arr.findIndex(c => /(?:enodeb|gnodeb)/i.test(c) && !/\bdu\b/i.test(c));
       }
-      const wideParts = line.trim().split(/\s{2,}/).map(p => p.trim()).filter(Boolean);
-      if (wideParts.length >= 5) return wideParts;
-      return line.trim().split(/\s+/).map(p => p.trim()).filter(Boolean);
+      const iCell = arr.findIndex(c => /local\s*cell|cell\s*id/i.test(c));
+      const iRf = arr.findIndex(c => /rf\s*module/i.test(c));
+      const iConn = arr.findIndex(c => /connected\s*bbp/i.test(c));
+      const iServed = arr.findIndex(c => /served\s*u?bbp/i.test(c));
+      const iServingType = arr.findIndex(c => /serving\s*u?bbp\s*type|u?bbp\s*type/i.test(c));
+      return { iEnb, iCell, iRf, iConn, iServed, iServingType };
+    }
+
+    function parseHeaderSpans(line) {
+      const cleanLine = String(line || '').replace(/\u00a0/g, ' ');
+      const spans = [];
+      const re = /\S+(?: \S+)*/g;
+      let m;
+      while ((m = re.exec(cleanLine)) !== null) {
+        spans.push({
+          label: m[0].trim(),
+          start: m.index,
+          end: m.index + m[0].length
+        });
+      }
+      return spans;
+    }
+
+    function sliceLineBySpans(line, spans) {
+      const cleanLine = String(line || '').replace(/\u00a0/g, ' ');
+      return spans.map((sp, idx) => {
+        const start = idx === 0 ? 0 : Math.floor((spans[idx - 1].end + sp.start) / 2);
+        const end = idx === spans.length - 1 ? cleanLine.length : Math.floor((sp.end + spans[idx + 1].start) / 2);
+        return cleanLine.slice(start, end).trim();
+      });
+    }
+
+    function isValidTopoRow(enb, cell) {
+      return /^(?:\d+|NULL)$/i.test(String(enb || '').trim()) &&
+             /^(?:\d+|NULL)$/i.test(String(cell || '').trim());
     }
 
     function extractTopoHeader(sources) {
@@ -845,7 +862,6 @@
         const text = String(src || '');
         if (!text) continue;
 
-        // Format standar Huawei: "+++    E_BTU003_Dermo        2026-12-18 22:15:34"
         const mWide = text.match(/^\+{3,}\s+(.+?)\s{2,}(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})/m);
         if (mWide) {
           return { neName: mWide[1].trim(), timestamp: mWide[2].trim() };
@@ -854,7 +870,6 @@
         if (mSingle) {
           return { neName: mSingle[1].trim(), timestamp: mSingle[2].trim() };
         }
-        // Fallback jika baris header dikirim tanpa "+++"
         const mPlain = text.match(/^([A-Za-z0-9._-]{3,})\s+(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})/m);
         if (mPlain) {
           return { neName: mPlain[1].trim(), timestamp: mPlain[2].trim() };
@@ -871,6 +886,79 @@
       return null;
     }
 
+    function extractStructuredRows(extraMeta) {
+      const result = {
+        headers: TOPO_DEFAULT_HEADERS.slice(),
+        rows: [],
+        hasServingType: false
+      };
+
+      if (!Array.isArray(extraMeta.rows) || extraMeta.rows.length === 0) {
+        return result;
+      }
+
+      const rawHeaders = Array.isArray(extraMeta.headers) ? extraMeta.headers : [];
+      if (rawHeaders.length > 0) {
+        const idx = findTopoColIndices(rawHeaders);
+        if (idx.iEnb >= 0 && idx.iCell >= 0 && idx.iRf >= 0 && idx.iConn >= 0 && idx.iServed >= 0) {
+          result.hasServingType = idx.iServingType >= 0;
+          result.headers = [
+            String(rawHeaders[idx.iEnb]).trim(),
+            String(rawHeaders[idx.iCell]).trim(),
+            String(rawHeaders[idx.iRf]).trim(),
+            String(rawHeaders[idx.iConn]).trim(),
+            String(rawHeaders[idx.iServed]).trim(),
+            idx.iServingType >= 0 ? String(rawHeaders[idx.iServingType]).trim() : 'Serving BBP Type'
+          ];
+          extraMeta.rows.forEach((r) => {
+            if (Array.isArray(r)) {
+              const enb = String(r[idx.iEnb] == null ? '' : r[idx.iEnb]).trim();
+              const cell = String(r[idx.iCell] == null ? '' : r[idx.iCell]).trim();
+              if (isValidTopoRow(enb, cell)) {
+                result.rows.push([
+                  enb,
+                  cell,
+                  String(r[idx.iRf] == null ? '' : r[idx.iRf]).trim(),
+                  String(r[idx.iConn] == null ? '' : r[idx.iConn]).trim(),
+                  String(r[idx.iServed] == null ? '' : r[idx.iServed]).trim(),
+                  idx.iServingType >= 0 ? String(r[idx.iServingType] == null ? '' : r[idx.iServingType]).trim() : ''
+                ]);
+              }
+            }
+          });
+          return result;
+        }
+      }
+
+      let foundObjServingKey = false;
+      extraMeta.rows.forEach((r) => {
+        if (Array.isArray(r) && r.length >= 5) {
+          result.rows.push([
+            String(r[0] == null ? '' : r[0]).trim(),
+            String(r[1] == null ? '' : r[1]).trim(),
+            String(r[2] == null ? '' : r[2]).trim(),
+            String(r[3] == null ? '' : r[3]).trim(),
+            String(r[4] == null ? '' : r[4]).trim(),
+            ''
+          ]);
+        } else if (r && typeof r === 'object') {
+          const servingKey = Object.keys(r).find(k => /serving\s*u?bbp\s*type|servingU?bbpType|u?bbpType/i.test(k));
+          if (servingKey) foundObjServingKey = true;
+          result.rows.push([
+            String(r.enodebId ?? r.eNodeBId ?? r['eNodeB ID'] ?? '').trim(),
+            String(r.localCellId ?? r.LocalCellId ?? r['Local Cell ID'] ?? '').trim(),
+            String(r.rfModule ?? r.rfModuleInfo ?? r['RF Module Information'] ?? '').trim(),
+            String(r.connectedBbpPort ?? r.connectedBbp ?? r['Connected BBP Port Information'] ?? '').trim(),
+            String(r.servedBbp ?? r.servedBbpInfo ?? r['Served BBP Information'] ?? '').trim(),
+            String(servingKey ? (r[servingKey] ?? '') : '').trim()
+          ]);
+        }
+      });
+
+      result.hasServingType = foundObjServingKey;
+      return result;
+    }
+
     function parseCellPhyTopo(summaryText, detailText, fallbackSiteId, extraMeta = {}) {
       const rawDetail = String(detailText || '');
       const rawSummary = String(summaryText || '');
@@ -882,99 +970,177 @@
       const headerLine = `${neName}        ${timestamp}`;
 
       let headers = TOPO_DEFAULT_HEADERS.slice();
-      const rows = [];
+      let rows = [];
 
-      // Prioritas 1: Array objek JSON jika dikirim oleh GAS/Tampermonkey
-      if (Array.isArray(extraMeta.rows) && extraMeta.rows.length > 0) {
-        extraMeta.rows.forEach((r) => {
-          if (Array.isArray(r) && r.length >= 5) {
-            rows.push(r.slice(0, 5).map(v => String(v == null ? '' : v).trim()));
-          } else if (r && typeof r === 'object') {
-            rows.push([
-              String(r.enodebId ?? r.eNodeBId ?? r['eNodeB ID'] ?? '').trim(),
-              String(r.localCellId ?? r.LocalCellId ?? r['Local Cell ID'] ?? '').trim(),
-              String(r.rfModule ?? r.rfModuleInfo ?? r['RF Module Information'] ?? '').trim(),
-              String(r.connectedBbpPort ?? r.connectedBbp ?? r['Connected BBP Port Information'] ?? '').trim(),
-              String(r.servedBbp ?? r.servedBbpInfo ?? r['Served BBP Information'] ?? '').trim()
-            ]);
-          }
-        });
+      // Prioritas 1: JSON terstruktur yang sudah membawa kolom Serving BBP Type
+      const structured = extractStructuredRows(extraMeta);
+      if (structured.rows.length > 0 && structured.hasServingType) {
+        headers = structured.headers;
+        rows = structured.rows;
       }
 
-      // Prioritas 2: Tabel mentah MML (punya header "eNodeB ID  Local Cell ID ...")
+      // Prioritas 2: Tabel mentah MML (mendukung tab \t & fixed-width spasi dengan kolom kosong seperti Primary Secondary Mode)
       if (rows.length === 0) {
         for (const src of sources) {
           const lines = src.split(/\r?\n/);
           let foundHeader = false;
-          let colIdx = [0, 1, 2, 3, 4];
+          let isTabMode = false;
+          let headerSpans = [];
+          let colIndices = null;
+          let localHeaders = TOPO_DEFAULT_HEADERS.slice();
+          const localRows = [];
 
           for (let i = 0; i < lines.length; i++) {
-            const trimmed = lines[i].trim();
+            const rawLine = lines[i].replace(/\u00a0/g, ' ');
+            const trimmed = rawLine.trim();
             if (!trimmed) continue;
 
             if (/^-{3,}\s*END\b/i.test(trimmed)) break;
             if (/^[-=\s]+$/.test(trimmed)) continue;
             if (/^\(\s*Number\s+of\s+results/i.test(trimmed)) continue;
-            if (/^To\s+be\s+continued/i.test(trimmed)) continue;
-
-            if (/eNodeB\s*ID/i.test(trimmed) && /Local\s*Cell\s*ID/i.test(trimmed) && !trimmed.includes('|')) {
-              const cols = splitMmlRow(lines[i]);
-              if (cols.length >= 5) {
-                const iEnb = cols.findIndex(c => /enodeb|gnodeb/i.test(c));
-                const iCell = cols.findIndex(c => /local\s*cell|cell\s*id/i.test(c));
-                const iRf = cols.findIndex(c => /rf\s*module/i.test(c));
-                const iConn = cols.findIndex(c => /connected\s*bbp/i.test(c));
-                const iServed = cols.findIndex(c => /served\s*bbp/i.test(c));
-                if (iEnb >= 0 && iCell >= 0 && iRf >= 0 && iConn >= 0 && iServed >= 0) {
-                  colIdx = [iEnb, iCell, iRf, iConn, iServed];
-                  headers = [cols[iEnb], cols[iCell], cols[iRf], cols[iConn], cols[iServed]];
-                }
-              }
-              foundHeader = true;
+            if (/^To\s+be\s+continued/i.test(trimmed)) {
+              foundHeader = false;
               continue;
             }
 
-            if (foundHeader) {
-              const parts = splitMmlRow(lines[i]);
-              const maxIdx = Math.max(...colIdx);
-              if (parts.length > maxIdx &&
-                  /^(?:\d+|NULL)$/i.test(parts[colIdx[0]]) &&
-                  /^(?:\d+|NULL)$/i.test(parts[colIdx[1]])) {
-                rows.push(colIdx.map(idx => parts[idx]));
+            if (/eNodeB\s*ID/i.test(trimmed) && /Local\s*Cell\s*ID/i.test(trimmed) && !trimmed.includes('|')) {
+              isTabMode = rawLine.includes('\t');
+              let headerCols;
+              if (isTabMode) {
+                headerCols = rawLine.split('\t').map(c => c.trim());
+                headerSpans = [];
+              } else {
+                headerSpans = parseHeaderSpans(rawLine);
+                headerCols = headerSpans.map(s => s.label);
+              }
+
+              const idx = findTopoColIndices(headerCols);
+              if (idx.iEnb >= 0 && idx.iCell >= 0 && idx.iRf >= 0 && idx.iConn >= 0 && idx.iServed >= 0) {
+                colIndices = idx;
+                localHeaders = [
+                  headerCols[idx.iEnb],
+                  headerCols[idx.iCell],
+                  headerCols[idx.iRf],
+                  headerCols[idx.iConn],
+                  headerCols[idx.iServed],
+                  idx.iServingType >= 0 ? headerCols[idx.iServingType] : 'Serving BBP Type'
+                ];
+                foundHeader = true;
+              }
+              continue;
+            }
+
+            if (foundHeader && colIndices) {
+              const cells = (isTabMode && rawLine.includes('\t'))
+                ? rawLine.split('\t').map(c => c.trim())
+                : (headerSpans.length > 0 ? sliceLineBySpans(rawLine, headerSpans) : rawLine.trim().split(/\t+/).map(c => c.trim()));
+
+              const enb = cells[colIndices.iEnb] || '';
+              const cell = cells[colIndices.iCell] || '';
+              if (isValidTopoRow(enb, cell)) {
+                localRows.push([
+                  enb,
+                  cell,
+                  cells[colIndices.iRf] || '',
+                  cells[colIndices.iConn] || '',
+                  cells[colIndices.iServed] || '',
+                  colIndices.iServingType >= 0 ? (cells[colIndices.iServingType] || '') : ''
+                ]);
               }
             }
           }
-          if (rows.length > 0) break;
+
+          if (localRows.length > 0) {
+            headers = localHeaders;
+            rows = localRows;
+            break;
+          }
         }
       }
 
-      // Prioritas 3: Format pipe-separated ("218003 | 11 | 0-100-0 | 0-0-2-3 | 0-0-2")
+      // Prioritas 3: Format pipe-separated ("|")
       if (rows.length === 0) {
         for (const src of sources) {
           if (!src.includes('|')) continue;
           const lines = src.split(/\r?\n/);
+          let pipeIdx = null;
+          let localHeaders = TOPO_DEFAULT_HEADERS.slice();
+          const localRows = [];
+
           for (const line of lines) {
             const trimmed = line.trim();
             if (!trimmed || !trimmed.includes('|')) continue;
-            if (/eNodeB\s*ID|Local\s*Cell/i.test(trimmed)) continue;
             if (/^[-|\s]+$/.test(trimmed)) continue;
+
             const parts = trimmed.split('|').map(p => p.trim());
-            if (parts.length >= 5 && /^(?:\d+|NULL)$/i.test(parts[0]) && /^(?:\d+|NULL)$/i.test(parts[1])) {
-              rows.push(parts.slice(0, 5));
+            if (/eNodeB\s*ID/i.test(trimmed) && /Local\s*Cell/i.test(trimmed)) {
+              const idx = findTopoColIndices(parts);
+              if (idx.iEnb >= 0 && idx.iCell >= 0 && idx.iRf >= 0 && idx.iConn >= 0 && idx.iServed >= 0) {
+                pipeIdx = idx;
+                localHeaders = [
+                  parts[idx.iEnb],
+                  parts[idx.iCell],
+                  parts[idx.iRf],
+                  parts[idx.iConn],
+                  parts[idx.iServed],
+                  idx.iServingType >= 0 ? parts[idx.iServingType] : 'Serving BBP Type'
+                ];
+              }
+              continue;
+            }
+
+            if (pipeIdx) {
+              const enb = parts[pipeIdx.iEnb] || '';
+              const cell = parts[pipeIdx.iCell] || '';
+              if (isValidTopoRow(enb, cell)) {
+                localRows.push([
+                  enb,
+                  cell,
+                  parts[pipeIdx.iRf] || '',
+                  parts[pipeIdx.iConn] || '',
+                  parts[pipeIdx.iServed] || '',
+                  pipeIdx.iServingType >= 0 ? (parts[pipeIdx.iServingType] || '') : ''
+                ]);
+              }
+            } else if (parts.length >= 5 && isValidTopoRow(parts[0], parts[1])) {
+              localRows.push([
+                parts[0],
+                parts[1],
+                parts[2],
+                parts[3],
+                parts[4],
+                parts[5] || ''
+              ]);
             }
           }
-          if (rows.length > 0) break;
+
+          if (localRows.length > 0) {
+            headers = localHeaders;
+            rows = localRows;
+            break;
+          }
         }
       }
 
-      // Prioritas 4: Baris data langsung tanpa header
+      // Prioritas 4: Fallback JSON terstruktur 5 kolom bila raw text tidak tersedia
+      if (rows.length === 0 && structured.rows.length > 0) {
+        headers = structured.headers;
+        rows = structured.rows;
+      }
+
+      // Prioritas 5: Baris data langsung tanpa header
       if (rows.length === 0) {
         for (const src of sources) {
           const lines = src.split(/\r?\n/);
           for (const line of lines) {
-            const m = line.trim().match(/^(\d+|NULL)\s+(\d+|NULL)\s+(\S+)\s+(\S+)\s+(\S+)$/i);
-            if (m) {
-              rows.push([m[1], m[2], m[3], m[4], m[5]]);
+            const m6 = line.trim().match(/^(\d+|NULL)\s+(\d+|NULL)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)$/i);
+            if (m6) {
+              rows.push([m6[1], m6[2], m6[3], m6[4], m6[5], m6[6]]);
+              continue;
+            }
+            const m5 = line.trim().match(/^(\d+|NULL)\s+(\d+|NULL)\s+(\S+)\s+(\S+)\s+(\S+)$/i);
+            if (m5) {
+              rows.push([m5[1], m5[2], m5[3], m5[4], m5[5], '']);
             }
           }
           if (rows.length > 0) break;
@@ -1012,10 +1178,8 @@
       if (parsed.rows.length > 0) {
         lines.push(formatRow(parsed.headers));
         parsed.rows.forEach(r => lines.push(formatRow(r)));
-        lines.push(`(Number of results = ${parsed.totalResults})`);
-      } else {
-        lines.push(`(Number of results = ${parsed.totalResults})`);
       }
+      lines.push(`(Number of results = ${parsed.totalResults})`);
       return lines.join('\n');
     }
 
@@ -1038,7 +1202,7 @@
       headerBox.appendChild(countPill);
       resultList.appendChild(headerBox);
 
-      // Tabel list 5 kolom sesuai output DSP CELLPHYTOPO
+      // Tabel list 6 kolom (sampai Serving BBP Type)
       if (parsed.rows.length > 0) {
         const wrap = document.createElement('div');
         wrap.className = 'topo-table-wrap';
@@ -1075,6 +1239,15 @@
         wrap.appendChild(footer);
 
         resultList.appendChild(wrap);
+      } else {
+        const emptyBox = document.createElement('div');
+        emptyBox.className = 'topo-table-wrap';
+        const footer = document.createElement('div');
+        footer.className = 'topo-count-footer';
+        footer.style.borderTop = 'none';
+        footer.textContent = `(Number of results = ${parsed.totalResults})`;
+        emptyBox.appendChild(footer);
+        resultList.appendChild(emptyBox);
       }
 
       const alignedText = buildAlignedTopoText(parsed);
@@ -1136,7 +1309,6 @@
         return false;
       }
 
-      // Sedang dalam proses Reset / Refresh tab PC
       if (json.resetting) {
         serverResetting = true;
         serverBusyByOther = false;
@@ -1157,7 +1329,6 @@
 
       serverResetting = false;
 
-      // Ada team lain sedang memakai server (DSP UPEU, DSP VSWR, atau DSP CELLPHYTOPO)
       if (json.busy && json.activeRequestId !== activeReqId) {
         serverBusyByOther = true;
         serverActivePic = json.activePic || 'TEAM LAIN';
@@ -1180,7 +1351,6 @@
         return true;
       }
 
-      // Server bebas / kembali siap digunakan
       const wasBusy = Boolean(lastBusyNotifKey);
       lastBusyNotifKey = '';
       serverBusyByOther = false;
@@ -1239,7 +1409,6 @@
       checkRemoteServerStatus();
     }, 600);
 
-    // Pantau status pemakaian server setiap 5 detik saat standby
     setInterval(() => {
       if (!pollTimer && !resetPollTimer) {
         checkRemoteServerStatus();
@@ -1273,6 +1442,7 @@
         const parsed = parseCellPhyTopo(summaryRaw, detailRaw, data.siteId, {
           neName: data.neName,
           timestamp: data.timestamp,
+          headers: data.headers,
           rows: data.rows
         });
 
@@ -1280,11 +1450,13 @@
         resultHeader.style.color = '#6ee7b7';
         resultHeader.textContent = `✅ Hasil DSP CELLPHYTOPO • ${parsed.neName} (${data.status || 'NORMAL (DSP CELLPHYTOPO)'})`;
 
-        const alignedText = renderTopoResult(parsed, detailRaw || summaryRaw);
-        resultDetail.textContent = detailRaw || alignedText || 'Operasi berhasil.';
+        renderTopoResult(parsed, detailRaw || summaryRaw);
+
+        // Tangkapan mentah tidak ditampilkan pada hasil sukses
+        resultDetail.textContent = '';
+        resultDetail.style.display = 'none';
 
         addLog(`SUKSES DSP CELLPHYTOPO: ${parsed.neName} (${parsed.totalResults} hasil)`, 'ok');
-        addTopoLog(alignedText);
         showToast('ready', `✅ DSP CELLPHYTOPO ${parsed.neName} selesai (${parsed.totalResults} data).`, 3500);
       } else {
         resultList.innerHTML = '';
@@ -1314,7 +1486,11 @@
         resultHeader.textContent = data.busy
           ? `⏳ Server Sedang Dipakai (${data.activePic || 'TEAM LAIN'})`
           : `❌ Gagal: ${data.message || 'Eksekusi gagal'}`;
-        resultDetail.textContent = data.detail || data.message || '';
+
+        const errDetail = data.detail || data.message || '';
+        resultDetail.textContent = errDetail;
+        resultDetail.style.display = errDetail ? 'block' : 'none';
+
         addLog(`${data.busy ? 'INFO' : 'ERROR'}: ${data.message || 'Eksekusi gagal'}`, data.busy ? 'warn' : 'err');
       }
 
@@ -1409,6 +1585,7 @@
               siteId,
               neName: pJson.neName || '',
               timestamp: pJson.timestamp || '',
+              headers: pJson.headers || null,
               rows: pJson.rows || null,
               result: pJson.result || pJson.cellphytopo || pJson.voltage,
               status: pJson.mmlStatus || 'NORMAL (DSP CELLPHYTOPO)',
@@ -1452,6 +1629,8 @@
       siteIdInput.value = '';
       resultCard.className = 'result-card';
       resultList.innerHTML = '';
+      resultDetail.textContent = '';
+      resultDetail.style.display = 'none';
       btnCopyResult.style.display = 'none';
       lastCopyText = '';
       logBody.innerHTML = '';
@@ -1604,6 +1783,8 @@
       setBanner(readyBanner, '', '');
       resultCard.className = 'result-card';
       resultList.innerHTML = '';
+      resultDetail.textContent = '';
+      resultDetail.style.display = 'none';
       btnCopyResult.style.display = 'none';
       lastCopyText = '';
       logBody.innerHTML = '';
