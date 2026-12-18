@@ -99,10 +99,58 @@
     }
 
     .header {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
       text-align: center;
       margin-bottom: 16px;
       text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
     }
+
+    /* Tombol Kembali (Glass Icon Card - selaras tema CEK VSWR) */
+    .btn-back-handling {
+      position: absolute;
+      top: 44px;
+      right: 0;
+      z-index: 20;
+      width: 40px;
+      height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.48);
+      background: linear-gradient(145deg, rgba(10, 18, 36, 0.86) 0%, rgba(12, 38, 68, 0.78) 100%);
+      color: #38bdf8;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 6px 18px rgba(0, 0, 0, 0.48),
+        0 0 12px rgba(14, 165, 233, 0.16);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, filter 0.15s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn-back-handling svg {
+      width: 19px;
+      height: 19px;
+      display: block;
+    }
+    .btn-back-handling:active {
+      transform: scale(0.92);
+      border-color: rgba(56, 189, 248, 0.88);
+    }
+    @media (hover: hover) {
+      .btn-back-handling:hover {
+        filter: brightness(1.14);
+        border-color: rgba(56, 189, 248, 0.82);
+      }
+    }
+    @media (max-width: 390px) {
+      .header p {
+        padding: 0 44px;
+      }
+    }
+
     .header h1 {
       font-size: 22px;
       font-weight: 800;
@@ -455,6 +503,25 @@
   <div id="toastNotif" class="toast-notif" role="status" aria-live="polite"></div>
 
   <div class="header">
+    <button
+      id="btnBackHandling"
+      type="button"
+      class="btn-back-handling"
+      aria-label="Kembali ke halaman Handling Alarm"
+      title="Kembali ke Handling"
+      onclick="goBackToHandling()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M19 12H5M12 19l-7-7 7-7"
+          stroke="currentColor"
+          stroke-width="2.3"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          fill="none"
+        />
+      </svg>
+    </button>
     <h1>📡 CEK VSWR</h1>
     <div id="voltRectModal" style="display:inline-block;">
       <div class="modal-title" style="display:none;"></div>
@@ -515,6 +582,7 @@
 
   <script>
     const GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxHFkxWC9pu8Vpt4aePQ-iJhy3WFQG2qFNmX5eW_Okz_TIODrrPLryubExZzfQKTTJuUQ/exec';
+    const HANDLING_FALLBACK_URL = './index.html';
 
     const picInput = document.getElementById('picInput');
     const picHint = document.getElementById('picHint');
@@ -1437,6 +1505,18 @@
     btnReset.addEventListener('click', () => {
       runResetAndWaitReady();
     });
+
+    function goBackToHandling() {
+      if (window.history.length > 1) {
+        window.history.back();
+        return;
+      }
+      if (window.opener && !window.opener.closed) {
+        window.close();
+        return;
+      }
+      window.location.href = HANDLING_FALLBACK_URL;
+    }
   </script>
 </body>
 </html>
