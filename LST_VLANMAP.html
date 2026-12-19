@@ -1210,7 +1210,9 @@
         siteId,
         requestId: reqId,
         pic,
-        checkType: 'VLANMAP'
+        checkType: 'VLANMAP',
+        commandType: 'LST VLANMAP',
+        mmlCommand: 'LST VLANMAP'
       });
       const json = await fetchJsonNoCache(enqueueUrl, 10000);
 
