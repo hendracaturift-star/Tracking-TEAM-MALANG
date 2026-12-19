@@ -358,7 +358,7 @@
       cursor: not-allowed;
     }
 
-    /* Blok Biru Preview Perintah MML (seperti di screenshot Command Editor) */
+    /* Blok Biru Preview Perintah MML */
     .mml-preview-box {
       background: #0066ff;
       border: 1px solid #38bdf8;
@@ -597,8 +597,8 @@
         <input id="snInput" class="param-input" type="number" min="0" value="0" placeholder="0" />
       </div>
       <div class="param-item">
-        <label for="txchnInput">TX Channel No.</label>
-        <input id="txchnInput" class="param-input" type="number" min="0" placeholder="Opsional" />
+        <label for="txnoInput">TX Channel No.</label>
+        <input id="txnoInput" class="param-input" type="number" min="0" max="23" placeholder="0 - 23 (Opsional)" />
       </div>
     </div>
 
@@ -629,7 +629,7 @@
     const cnInput = document.getElementById('cnInput');
     const srnInput = document.getElementById('srnInput');
     const snInput = document.getElementById('snInput');
-    const txchnInput = document.getElementById('txchnInput');
+    const txnoInput = document.getElementById('txnoInput');
     const mmlPreviewText = document.getElementById('mmlPreviewText');
     const btnCheckVswrTest = document.getElementById('btnCheckVswrTest');
     const btnReset = document.getElementById('btnReset');
@@ -671,13 +671,13 @@
       const cn = cnInput.value.trim();
       const srn = srnInput.value.trim();
       const sn = snInput.value.trim();
-      const txchn = txchnInput.value.trim();
+      const txno = txnoInput.value.trim();
 
       const params = ['TMODE=SINGLE_ARFCN'];
       if (cn !== '') params.push(`CN=${cn}`);
       if (srn !== '') params.push(`SRN=${srn}`);
       if (sn !== '') params.push(`SN=${sn}`);
-      if (txchn !== '') params.push(`TXCHN=${txchn}`);
+      if (txno !== '') params.push(`TXNO=${txno}`);
 
       return `STR VSWRTEST:${params.join(',')};`;
     }
@@ -686,7 +686,7 @@
       mmlPreviewText.textContent = buildMmlCommand();
     }
 
-    [cnInput, srnInput, snInput, txchnInput].forEach((el) => {
+    [cnInput, srnInput, snInput, txnoInput].forEach((el) => {
       el.addEventListener('input', updateMmlPreview);
     });
     updateMmlPreview();
@@ -1084,7 +1084,7 @@
         cn: cnInput.value.trim(),
         srn: srnInput.value.trim(),
         sn: snInput.value.trim(),
-        txchn: txchnInput.value.trim()
+        txno: txnoInput.value.trim()
       });
       const json = await fetchJsonNoCache(enqueueUrl, 10000);
 
@@ -1360,7 +1360,7 @@
           cn: cnInput.value.trim(),
           srn: srnInput.value.trim(),
           sn: snInput.value.trim(),
-          txchn: txchnInput.value.trim()
+          txno: txnoInput.value.trim()
         };
         document.documentElement.dataset.tmVoltRequest = JSON.stringify(payload);
         window.dispatchEvent(new CustomEvent('TM_CEK_VOLT_RECT', { detail: payload }));
