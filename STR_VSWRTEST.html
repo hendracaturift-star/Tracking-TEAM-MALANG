@@ -471,7 +471,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      margin-bottom: 10px;
+      margin-bottom: 0;
     }
     .vswr-item {
       background: rgba(2, 6, 23, 0.72);
@@ -479,6 +479,14 @@
       border-radius: 10px;
       padding: 10px 12px;
       font-size: 12px;
+    }
+    .vswr-item.vswr-ok {
+      background: rgba(6, 78, 59, 0.42);
+      border-color: rgba(52, 211, 153, 0.65);
+    }
+    .vswr-item.vswr-high {
+      background: rgba(127, 29, 29, 0.48);
+      border-color: rgba(248, 113, 113, 0.78);
     }
     .vswr-top {
       display: flex;
@@ -489,11 +497,23 @@
       margin-bottom: 6px;
       border-bottom: 1px dashed rgba(148, 163, 184, 0.22);
     }
+    .vswr-item.vswr-ok .vswr-top {
+      border-bottom-color: rgba(52, 211, 153, 0.3);
+    }
+    .vswr-item.vswr-high .vswr-top {
+      border-bottom-color: rgba(248, 113, 113, 0.35);
+    }
     .vswr-val {
       font-family: Consolas, 'SFMono-Regular', Menlo, monospace;
       font-size: 14px;
       font-weight: 800;
       color: #6ee7b7;
+    }
+    .vswr-item.vswr-ok .vswr-val {
+      color: #6ee7b7;
+    }
+    .vswr-item.vswr-high .vswr-val {
+      color: #f87171;
     }
     .vswr-badge {
       font-size: 10px;
@@ -504,6 +524,11 @@
       color: #6ee7b7;
       border: 1px solid rgba(52, 211, 153, 0.4);
       white-space: nowrap;
+    }
+    .vswr-item.vswr-high .vswr-badge {
+      background: rgba(239, 68, 68, 0.28);
+      color: #fca5a5;
+      border-color: rgba(248, 113, 113, 0.62);
     }
     .vswr-grid {
       display: grid;
@@ -529,6 +554,7 @@
     }
 
     .result-detail {
+      display: none;
       background: rgba(2, 6, 23, 0.72);
       border: 1px solid rgba(148, 163, 184, 0.25);
       border-radius: 8px;
@@ -915,7 +941,7 @@
 
         if (parts.length >= 9) {
           const vswrRaw = parts[7];
-          const vswrNum = Number(vswrRaw);
+          const vswrNum = Number(String(vswrRaw).replace(',', '.').trim());
           const vswrDisplay = Number.isFinite(vswrNum) ? `${(vswrNum / 100).toFixed(2)} (${vswrRaw})` : vswrRaw;
           entries.push({
             bsName: parts[0],
@@ -926,6 +952,7 @@
             txCh: parts[5],
             rfPort: parts[6],
             vswr: vswrDisplay,
+            vswrNum: Number.isFinite(vswrNum) ? vswrNum : null,
             testResult: parts[8]
           });
         }
@@ -939,7 +966,9 @@
 
       entries.forEach((item) => {
         const card = document.createElement('div');
-        card.className = 'vswr-item';
+        const hasNum = Number.isFinite(item.vswrNum);
+        const isHigh = hasNum && item.vswrNum > 130;
+        card.className = hasNum ? `vswr-item ${isHigh ? 'vswr-high' : 'vswr-ok'}` : 'vswr-item';
 
         const top = document.createElement('div');
         top.className = 'vswr-top';
@@ -1170,24 +1199,36 @@
           resultCard.className = 'result-card warn';
           resultHeader.style.color = '#fcd34d';
           resultHeader.textContent = `⚠️ Output masih "Status = Start" (Tampermonkey belum menunggu "Status = Success")`;
+          resultList.style.display = 'none';
+          resultDetail.style.display = 'block';
+          resultDetail.textContent = outText;
           addLog(`PERINGATAN: Output ${data.siteId} berhenti di Status = Start.`, 'warn');
         } else {
           setBadge(stStep3, 'ok', '● Sukses');
           resultCard.className = 'result-card success';
           resultHeader.style.color = '#6ee7b7';
           resultHeader.textContent = `✅ Hasil STR VSWRTEST • ${data.siteId} (${entries.length > 0 ? entries.length + ' data' : (data.status || 'NORMAL')})`;
-          renderVswrEntries(entries);
+          if (entries.length > 0) {
+            renderVswrEntries(entries);
+            resultList.style.display = 'flex';
+            resultDetail.style.display = 'none';
+            resultDetail.textContent = '';
+          } else {
+            resultList.style.display = 'none';
+            resultDetail.style.display = 'block';
+            resultDetail.textContent = outText;
+          }
           addLog(`SUKSES STR VSWRTEST: ${data.siteId}${entries.length ? ' (' + entries.length + ' data)' : ''}`, 'ok');
           showToast('ready', `✅ STR VSWRTEST ${data.siteId} selesai.`, 3500);
         }
 
-        resultDetail.textContent = outText;
         lastCopyText = `STR VSWRTEST ${data.siteId}\n${buildMmlCommand()}\n\n${outText}`;
         btnCopyResult.style.display = 'inline-block';
         btnCopyResult.textContent = 'Salin Hasil';
       } else {
         btnCopyResult.style.display = 'none';
         lastCopyText = '';
+        resultList.style.display = 'none';
 
         if (data.offline) {
           setBadge(stStep2, 'err', '● Offline (PC Mati)');
@@ -1212,6 +1253,7 @@
         resultHeader.textContent = data.busy
           ? `⏳ Server Sedang Dipakai (${data.activePic || 'TEAM LAIN'})`
           : `❌ Gagal: ${data.message || 'Eksekusi gagal'}`;
+        resultDetail.style.display = 'block';
         resultDetail.textContent = data.detail || data.message || '';
         addLog(`${data.busy ? 'INFO' : 'ERROR'}: ${data.message || 'Eksekusi gagal'}`, data.busy ? 'warn' : 'err');
       }
@@ -1352,6 +1394,9 @@
       siteIdInput.value = '';
       resultCard.className = 'result-card';
       resultList.innerHTML = '';
+      resultList.style.display = 'none';
+      resultDetail.textContent = '';
+      resultDetail.style.display = 'none';
       btnCopyResult.style.display = 'none';
       lastCopyText = '';
       logBody.innerHTML = '';
@@ -1504,6 +1549,9 @@
       setBanner(readyBanner, '', '');
       resultCard.className = 'result-card';
       resultList.innerHTML = '';
+      resultList.style.display = 'none';
+      resultDetail.textContent = '';
+      resultDetail.style.display = 'none';
       btnCopyResult.style.display = 'none';
       lastCopyText = '';
       logBody.innerHTML = '';
