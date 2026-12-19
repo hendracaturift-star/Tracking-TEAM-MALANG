@@ -25,7 +25,6 @@
       overflow-x: hidden;
     }
 
-    /* Lapisan gambar background lokal (ringan & cepat) */
     .bg-layer {
       position: fixed;
       inset: 0;
@@ -53,7 +52,6 @@
       );
     }
 
-    /* Toast notifikasi mengambang */
     .toast-notif {
       position: fixed;
       top: 14px;
@@ -107,7 +105,6 @@
       text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
     }
 
-    /* Tombol Kembali */
     .btn-back-handling {
       position: absolute;
       top: 44px;
@@ -178,7 +175,6 @@
       border: 1px solid rgba(56, 189, 248, 0.5);
     }
 
-    /* Kartu utama semi-transparan */
     .card {
       width: 100%;
       max-width: 440px;
@@ -230,7 +226,6 @@
     .badge.busy { background: rgba(249, 115, 22, 0.26); color: #fdba74; border: 1px solid rgba(251, 146, 60, 0.55); }
     .badge.err { background: rgba(239, 68, 68, 0.24); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.5); }
 
-    /* Banner PIC lain sedang running / Reset -> READY */
     .notice-banner {
       display: none;
       border-radius: 12px;
@@ -296,9 +291,7 @@
       margin-bottom: 10px;
       min-height: 15px;
     }
-    .pic-hint.ok {
-      color: #6ee7b7;
-    }
+    .pic-hint.ok { color: #6ee7b7; }
 
     .site-input {
       width: 100%;
@@ -358,7 +351,6 @@
       cursor: not-allowed;
     }
 
-    /* Blok Biru Preview Perintah MML */
     .mml-preview-box {
       background: #0066ff;
       border: 1px solid #38bdf8;
@@ -384,7 +376,6 @@
       line-height: 1.4;
     }
 
-    /* Grid isian parameter Cabinet, Subrack, Slot, TX Channel */
     .param-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -440,6 +431,11 @@
       background: rgba(6, 78, 59, 0.62);
       border: 1px solid rgba(52, 211, 153, 0.75);
     }
+    .result-card.warn {
+      display: block;
+      background: rgba(120, 53, 15, 0.66);
+      border: 1px solid rgba(251, 191, 36, 0.78);
+    }
     .result-card.error {
       display: block;
       background: rgba(127, 29, 29, 0.62);
@@ -470,6 +466,67 @@
       flex-shrink: 0;
     }
     .btn-copy:active { opacity: 0.8; }
+
+    .result-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .vswr-item {
+      background: rgba(2, 6, 23, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+    .vswr-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 6px;
+      margin-bottom: 6px;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.22);
+    }
+    .vswr-val {
+      font-family: Consolas, 'SFMono-Regular', Menlo, monospace;
+      font-size: 14px;
+      font-weight: 800;
+      color: #6ee7b7;
+    }
+    .vswr-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.22);
+      color: #6ee7b7;
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      white-space: nowrap;
+    }
+    .vswr-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+    }
+    .vswr-field {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .vswr-k {
+      font-size: 10px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .vswr-v {
+      font-family: Consolas, 'SFMono-Regular', Menlo, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #f1f5f9;
+      word-break: break-word;
+    }
 
     .result-detail {
       background: rgba(2, 6, 23, 0.72);
@@ -576,25 +633,24 @@
       <button id="btnReset" class="btn-reset">Reset</button>
     </div>
 
-    <!-- Blok biru keterangan perintah MML -->
     <div class="mml-preview-box">
       <div class="mml-preview-label">Preview Perintah MML</div>
-      <div id="mmlPreviewText" class="mml-preview-text">STR VSWRTEST:TMODE=SINGLE_ARFCN,CN=0,SRN=100,SN=0;</div>
+      <div id="mmlPreviewText" class="mml-preview-text">STR VSWRTEST:TMODE=SINGLE_ARFCN;</div>
     </div>
 
-    <!-- Isian parameter di bawah blok biru -->
+    <!-- Default semua kolom KOSONG -->
     <div class="param-grid">
       <div class="param-item">
         <label for="cnInput">Cabinet No.</label>
-        <input id="cnInput" class="param-input" type="number" min="0" value="0" placeholder="0" />
+        <input id="cnInput" class="param-input" type="number" min="0" placeholder="mis: 0" />
       </div>
       <div class="param-item">
         <label for="srnInput">Subrack No.</label>
-        <input id="srnInput" class="param-input" type="number" min="0" value="100" placeholder="100" />
+        <input id="srnInput" class="param-input" type="number" min="0" placeholder="mis: 100" />
       </div>
       <div class="param-item">
         <label for="snInput">Slot No.</label>
-        <input id="snInput" class="param-input" type="number" min="0" value="0" placeholder="0" />
+        <input id="snInput" class="param-input" type="number" min="0" placeholder="mis: 0" />
       </div>
       <div class="param-item">
         <label for="txnoInput">TX Channel No.</label>
@@ -607,6 +663,7 @@
         <div id="resultHeader" class="result-header"></div>
         <button id="btnCopyResult" class="btn-copy" type="button" style="display:none;">Salin Hasil</button>
       </div>
+      <div id="resultList" class="result-list"></div>
       <div id="resultDetail" class="result-detail"></div>
     </div>
 
@@ -639,6 +696,7 @@
     const toastNotif = document.getElementById('toastNotif');
     const resultCard = document.getElementById('resultCard');
     const resultHeader = document.getElementById('resultHeader');
+    const resultList = document.getElementById('resultList');
     const resultDetail = document.getElementById('resultDetail');
     const logBody = document.getElementById('logBody');
     const stStep1 = document.getElementById('stStep1');
@@ -648,7 +706,6 @@
 
     document.getElementById('hostLabel').textContent = location.hostname || 'local';
 
-    // Berbagi kunci localStorage dengan halaman lain agar nama PIC otomatis sinkron
     const savedPic = (localStorage.getItem('volt_pic_name') || '').trim();
     if (savedPic) picInput.value = savedPic;
 
@@ -830,6 +887,104 @@
       return Boolean(window.__tmVoltBridgeReady || document.getElementById('tmBridgeBadge'));
     }
 
+    /* Parser tabel hasil akhir VSWR Query Result */
+    function parseVswrResultEntries(rawText) {
+      const entries = [];
+      const text = String(rawText || '');
+      if (!/BS\s*Name/i.test(text) && !/VSWR\(0\.01\)/i.test(text)) return entries;
+
+      const lines = text.split(/\r?\n/);
+      let startIdx = -1;
+      for (let i = 0; i < lines.length; i++) {
+        if (/BS\s*Name/i.test(lines[i]) && /VSWR/i.test(lines[i])) {
+          startIdx = i + 1;
+          break;
+        }
+      }
+      if (startIdx < 0) return entries;
+
+      for (let i = startIdx; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+        if (/^\(Number\s+of\s+results/i.test(line) || /^1\s+reports/i.test(line) || /^-{3,}\s*END/i.test(line)) break;
+        if (/^[-=\s]+$/.test(line)) continue;
+
+        const parts = line.includes('\t')
+          ? line.split('\t').map(p => p.trim()).filter(Boolean)
+          : line.split(/\s{2,}/).map(p => p.trim()).filter(Boolean);
+
+        if (parts.length >= 9) {
+          const vswrRaw = parts[7];
+          const vswrNum = Number(vswrRaw);
+          const vswrDisplay = Number.isFinite(vswrNum) ? `${(vswrNum / 100).toFixed(2)} (${vswrRaw})` : vswrRaw;
+          entries.push({
+            bsName: parts[0],
+            sectorNo: parts[1],
+            cn: parts[2],
+            srn: parts[3],
+            sn: parts[4],
+            txCh: parts[5],
+            rfPort: parts[6],
+            vswr: vswrDisplay,
+            testResult: parts[8]
+          });
+        }
+      }
+      return entries;
+    }
+
+    function renderVswrEntries(entries) {
+      resultList.innerHTML = '';
+      if (!entries || entries.length === 0) return;
+
+      entries.forEach((item) => {
+        const card = document.createElement('div');
+        card.className = 'vswr-item';
+
+        const top = document.createElement('div');
+        top.className = 'vswr-top';
+
+        const valEl = document.createElement('span');
+        valEl.className = 'vswr-val';
+        valEl.textContent = `VSWR: ${item.vswr}`;
+
+        const badge = document.createElement('span');
+        badge.className = 'vswr-badge';
+        badge.textContent = item.testResult;
+
+        top.appendChild(valEl);
+        top.appendChild(badge);
+
+        const grid = document.createElement('div');
+        grid.className = 'vswr-grid';
+
+        const fields = [
+          ['BS Name', item.bsName],
+          ['Sector No.', item.sectorNo],
+          ['CN / SRN / SN', `${item.cn} / ${item.srn} / ${item.sn}`],
+          ['TX Channel No.', item.txCh],
+          ['RF Port', item.rfPort]
+        ];
+        fields.forEach(([k, v]) => {
+          const f = document.createElement('div');
+          f.className = 'vswr-field';
+          const kEl = document.createElement('span');
+          kEl.className = 'vswr-k';
+          kEl.textContent = k;
+          const vEl = document.createElement('span');
+          vEl.className = 'vswr-v';
+          vEl.textContent = v;
+          f.appendChild(kEl);
+          f.appendChild(vEl);
+          grid.appendChild(f);
+        });
+
+        card.appendChild(top);
+        card.appendChild(grid);
+        resultList.appendChild(card);
+      });
+    }
+
     btnCopyResult.addEventListener('click', async () => {
       if (!lastCopyText) return;
       let copied = false;
@@ -1002,22 +1157,34 @@
     function showFinalResult(data) {
       stopPolling();
       activeReqId = '';
+      resultList.innerHTML = '';
 
       if (data.ok) {
-        setBadge(stStep2, 'ok', '● Online (PC Siap)');
-        setBadge(stStep3, 'ok', '● Sukses');
-        resultCard.className = 'result-card success';
-        resultHeader.style.color = '#6ee7b7';
-        resultHeader.textContent = `✅ Hasil STR VSWRTEST • ${data.siteId} (${data.status || 'NORMAL'})`;
-
         const outText = data.detail || data.result || data.vswrtest || 'Operasi berhasil.';
+        const isOnlyStart = /Status\s*=\s*Start/i.test(outText) && !/VSWR\s+Query\s+Result/i.test(outText);
+        const entries = parseVswrResultEntries(outText);
+
+        setBadge(stStep2, 'ok', '● Online (PC Siap)');
+        if (isOnlyStart) {
+          setBadge(stStep3, 'wait', '● Baru Status Start');
+          resultCard.className = 'result-card warn';
+          resultHeader.style.color = '#fcd34d';
+          resultHeader.textContent = `⚠️ Output masih "Status = Start" (Tampermonkey belum menunggu "Status = Success")`;
+          addLog(`PERINGATAN: Output ${data.siteId} berhenti di Status = Start.`, 'warn');
+        } else {
+          setBadge(stStep3, 'ok', '● Sukses');
+          resultCard.className = 'result-card success';
+          resultHeader.style.color = '#6ee7b7';
+          resultHeader.textContent = `✅ Hasil STR VSWRTEST • ${data.siteId} (${entries.length > 0 ? entries.length + ' data' : (data.status || 'NORMAL')})`;
+          renderVswrEntries(entries);
+          addLog(`SUKSES STR VSWRTEST: ${data.siteId}${entries.length ? ' (' + entries.length + ' data)' : ''}`, 'ok');
+          showToast('ready', `✅ STR VSWRTEST ${data.siteId} selesai.`, 3500);
+        }
+
         resultDetail.textContent = outText;
         lastCopyText = `STR VSWRTEST ${data.siteId}\n${buildMmlCommand()}\n\n${outText}`;
         btnCopyResult.style.display = 'inline-block';
         btnCopyResult.textContent = 'Salin Hasil';
-
-        addLog(`SUKSES STR VSWRTEST: ${data.siteId}`, 'ok');
-        showToast('ready', `✅ STR VSWRTEST ${data.siteId} selesai.`, 3500);
       } else {
         btnCopyResult.style.display = 'none';
         lastCopyText = '';
@@ -1184,6 +1351,7 @@
       lastReadyNotifiedId = '';
       siteIdInput.value = '';
       resultCard.className = 'result-card';
+      resultList.innerHTML = '';
       btnCopyResult.style.display = 'none';
       lastCopyText = '';
       logBody.innerHTML = '';
@@ -1335,6 +1503,7 @@
       lastReadyNotifiedId = '';
       setBanner(readyBanner, '', '');
       resultCard.className = 'result-card';
+      resultList.innerHTML = '';
       btnCopyResult.style.display = 'none';
       lastCopyText = '';
       logBody.innerHTML = '';
