@@ -290,6 +290,15 @@
       border-color: #38bdf8;
       box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
     }
+    .pic-input:disabled,
+    .pic-input[readonly] {
+      border-color: rgba(52, 211, 153, 0.55);
+      background: rgba(6, 78, 59, 0.28);
+      color: #d1fae5;
+      -webkit-text-fill-color: #d1fae5;
+      cursor: not-allowed;
+      opacity: 0.95;
+    }
     .pic-hint {
       font-size: 11px;
       color: #fcd34d;
@@ -584,6 +593,16 @@
     const GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxHFkxWC9pu8Vpt4aePQ-iJhy3WFQG2qFNmX5eW_Okz_TIODrrPLryubExZzfQKTTJuUQ/exec';
     const HANDLING_FALLBACK_URL = './index.html';
 
+    // Sinkronisasi & penguncian otomatis PIC (khusus selain 4 akun berikut)
+    const ACCOUNT_PIC_KEY = 'app_account_pic_name';
+    const ACCOUNT_LOCKED_KEY = 'app_account_pic_locked';
+    const UNLOCKED_ACCOUNTS = [
+      'andreana yp',
+      'kurniawan priandono',
+      'gani shiputra',
+      'hendra catur'
+    ];
+
     const picInput = document.getElementById('picInput');
     const picHint = document.getElementById('picHint');
     const siteIdInput = document.getElementById('siteIdInput');
@@ -605,10 +624,6 @@
 
     document.getElementById('hostLabel').textContent = location.hostname || 'local';
 
-    // Berbagi kunci localStorage dengan halaman Cek Volt agar nama PIC otomatis sinkron
-    const savedPic = (localStorage.getItem('volt_pic_name') || '').trim();
-    if (savedPic) picInput.value = savedPic;
-
     let activeReqId = '';
     let activeResetId = '';
     let lastReadyNotifiedId = '';
@@ -623,13 +638,158 @@
     let serverActiveSite = '';
     let serverActiveCmd = '';
     let serverResetting = false;
+    let isPicLocked = false;
+    let lockedPicName = '';
+
+    function safeGetStorage(key) {
+      try { return localStorage.getItem(key) || ''; } catch (e) { return ''; }
+    }
+
+    function safeSetStorage(key, val) {
+      try { localStorage.setItem(key, val); } catch (e) {}
+    }
+
+    function safeRemoveStorage(key) {
+      try { localStorage.removeItem(key); } catch (e) {}
+    }
+
+    function isUnlockedAccount(name) {
+      return UNLOCKED_ACCOUNTS.includes(String(name || '').trim().toLowerCase());
+    }
+
+    function resolveAccountPic() {
+      // 1. Cek query string dari index.html (?pic=...&locked=1/0)
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.has('pic') || params.has('locked')) {
+          const urlPic = String(params.get('pic') || '').trim();
+          const urlLocked = String(params.get('locked') || '').trim();
+          if (urlPic && urlLocked !== '0' && !isUnlockedAccount(urlPic)) {
+            safeSetStorage(ACCOUNT_PIC_KEY, urlPic);
+            safeSetStorage(ACCOUNT_LOCKED_KEY, '1');
+            safeSetStorage('volt_pic_name', urlPic);
+            return { pic: urlPic, locked: true };
+          }
+          safeRemoveStorage(ACCOUNT_PIC_KEY);
+          safeSetStorage(ACCOUNT_LOCKED_KEY, '0');
+          return { pic: '', locked: false };
+        }
+      } catch (e) {}
+
+      // 2. Cek AndroidBridge (saat dibuka langsung dari tombol APK)
+      if (window.AndroidBridge && typeof window.AndroidBridge.getInitialStateJson === 'function') {
+        try {
+          const st = JSON.parse(window.AndroidBridge.getInitialStateJson() || '{}');
+          const bridgePic = String(st.picName || '').trim();
+          const bridgeLocked = Boolean(st.isLocked || st.isDailyCheckedIn);
+          if (bridgePic && bridgeLocked && !isUnlockedAccount(bridgePic)) {
+            safeSetStorage(ACCOUNT_PIC_KEY, bridgePic);
+            safeSetStorage(ACCOUNT_LOCKED_KEY, '1');
+            safeSetStorage('volt_pic_name', bridgePic);
+            return { pic: bridgePic, locked: true };
+          }
+          safeRemoveStorage(ACCOUNT_PIC_KEY);
+          safeSetStorage(ACCOUNT_LOCKED_KEY, '0');
+          return { pic: '', locked: false };
+        } catch (e) {}
+      }
+
+      // 3. Fallback localStorage hasil sinkronisasi index.html
+      const storedPic = safeGetStorage(ACCOUNT_PIC_KEY).trim();
+      const storedLocked = safeGetStorage(ACCOUNT_LOCKED_KEY) === '1';
+      if (storedPic && storedLocked) {
+        if (isUnlockedAccount(storedPic)) {
+          safeRemoveStorage(ACCOUNT_PIC_KEY);
+          safeSetStorage(ACCOUNT_LOCKED_KEY, '0');
+          return { pic: '', locked: false };
+        }
+        return { pic: storedPic, locked: true };
+      }
+
+      return { pic: '', locked: false };
+    }
+
+    function applyLockedPicUi(pic) {
+      const clean = String(pic || '').trim();
+      if (!clean || isUnlockedAccount(clean)) {
+        applyUnlockedPicUi();
+        return;
+      }
+      isPicLocked = true;
+      lockedPicName = clean;
+      picInput.value = clean;
+      picInput.readOnly = true;
+      picInput.disabled = true;
+      picInput.setAttribute('aria-readonly', 'true');
+    }
+
+    function applyUnlockedPicUi() {
+      isPicLocked = false;
+      lockedPicName = '';
+      picInput.readOnly = false;
+      picInput.disabled = false;
+      picInput.removeAttribute('aria-readonly');
+      // Berbagi kunci localStorage dengan halaman Cek Volt agar nama PIC otomatis sinkron
+      const savedPic = safeGetStorage('volt_pic_name').trim();
+      picInput.value = savedPic;
+    }
+
+    function initAccountPicLock() {
+      const resolved = resolveAccountPic();
+      if (resolved.locked && resolved.pic) {
+        applyLockedPicUi(resolved.pic);
+      } else {
+        applyUnlockedPicUi();
+      }
+    }
+
+    // Hook update state native jika dipanggil dari APK Android saat halaman terbuka
+    const prevOnNativeStateUpdate = window.onNativeStateUpdate;
+    window.onNativeStateUpdate = function(newState) {
+      if (typeof prevOnNativeStateUpdate === 'function') {
+        try { prevOnNativeStateUpdate(newState); } catch (e) {}
+      }
+      if (
+        newState &&
+        typeof newState === 'object' &&
+        ('picName' in newState || 'isLocked' in newState || 'isDailyCheckedIn' in newState)
+      ) {
+        const pic = String(newState.picName || '').trim();
+        const locked = Boolean(newState.isLocked || newState.isDailyCheckedIn);
+        if (pic && locked && !isUnlockedAccount(pic)) {
+          safeSetStorage(ACCOUNT_PIC_KEY, pic);
+          safeSetStorage(ACCOUNT_LOCKED_KEY, '1');
+          safeSetStorage('volt_pic_name', pic);
+          applyLockedPicUi(pic);
+          syncCheckButtonState();
+        } else if (
+          (('isLocked' in newState || 'isDailyCheckedIn' in newState) && !locked) ||
+          (pic && isUnlockedAccount(pic))
+        ) {
+          safeRemoveStorage(ACCOUNT_PIC_KEY);
+          safeSetStorage(ACCOUNT_LOCKED_KEY, '0');
+          applyUnlockedPicUi();
+          syncCheckButtonState();
+        }
+      }
+    };
+
+    initAccountPicLock();
 
     function getPicName() {
+      if (isPicLocked && lockedPicName) {
+        return lockedPicName;
+      }
       return (picInput.value || '').trim();
     }
 
     function updatePicHint() {
       const pic = getPicName();
+      if (isPicLocked && pic) {
+        picHint.textContent = `🔒 Terkunci sesuai akun: ${pic}`;
+        picHint.className = 'pic-hint ok';
+        return;
+      }
       if (pic) {
         picHint.textContent = `Aktif sebagai: ${pic}`;
         picHint.className = 'pic-hint ok';
@@ -666,11 +826,18 @@
     }
 
     picInput.addEventListener('input', () => {
+      if (isPicLocked) {
+        if (picInput.value !== lockedPicName) {
+          picInput.value = lockedPicName;
+        }
+        syncCheckButtonState();
+        return;
+      }
       const val = getPicName();
       if (val) {
-        localStorage.setItem('volt_pic_name', val);
+        safeSetStorage('volt_pic_name', val);
       } else {
-        localStorage.removeItem('volt_pic_name');
+        safeRemoveStorage('volt_pic_name');
       }
       syncCheckButtonState();
     });
