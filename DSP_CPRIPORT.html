@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>DSP CPRIPORT • Telkomsel NOP Malang</title>
+  <link rel="preload" as="image" href="./bg.jpg" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      min-height: 100%;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background-color: #060d1b;
+      color: #f1f5f9;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 22px 14px 32px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    .bg-layer {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .bg-layer img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      opacity: 0.72;
+    }
+    .bg-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: linear-gradient(
+        180deg,
+        rgba(6, 13, 27, 0.56) 0%,
+        rgba(7, 15, 32, 0.62) 55%,
+        rgba(4, 9, 20, 0.74) 100%
+      );
+    }
+
+    .toast-notif {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translate(-50%, -140%);
+      width: calc(100% - 28px);
+      max-width: 440px;
+      z-index: 9999;
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.4;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.28s ease, opacity 0.28s ease;
+    }
+    .toast-notif.show {
+      transform: translate(-50%, 0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .toast-notif.busy {
+      background: rgba(124, 45, 18, 0.94);
+      border: 1px solid rgba(251, 146, 60, 0.85);
+      color: #ffedd5;
+    }
+    .toast-notif.ready {
+      background: rgba(6, 78, 59, 0.94);
+      border: 1px solid rgba(52, 211, 153, 0.85);
+      color: #d1fae5;
+    }
+    .toast-notif.refreshing {
+      background: rgba(12, 74, 110, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.85);
+      color: #e0f2fe;
+    }
+    .toast-notif.error {
+      background: rgba(127, 29, 29, 0.94);
+      border: 1px solid rgba(248, 113, 113, 0.85);
+      color: #fee2e2;
+    }
+
+    .header {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      text-align: center;
+      margin-bottom: 16px;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+    }
+
+    .btn-back-handling {
+      position: absolute;
+      top: 44px;
+      right: 0;
+      z-index: 20;
+      width: 40px;
+      height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.48);
+      background: linear-gradient(145deg, rgba(10, 18, 36, 0.86) 0%, rgba(12, 38, 68, 0.78) 100%);
+      color: #38bdf8;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 6px 18px rgba(0, 0, 0, 0.48),
+        0 0 12px rgba(14, 165, 233, 0.16);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, filter 0.15s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn-back-handling svg {
+      width: 19px;
+      height: 19px;
+      display: block;
+    }
+    .btn-back-handling:active {
+      transform: scale(0.92);
+      border-color: rgba(56, 189, 248, 0.88);
+    }
+    @media (hover: hover) {
+      .btn-back-handling:hover {
+        filter: brightness(1.14);
+        border-color: rgba(56, 189, 248, 0.82);
+      }
+    }
+    @media (max-width: 390px) {
+      .header p {
+        padding: 0 44px;
+      }
+    }
+
+    .header h1 {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      color: #38bdf8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .header p {
+      font-size: 12px;
+      color: #e2e8f0;
+      margin-top: 4px;
+    }
+    .mode-pill {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(14, 165, 233, 0.36);
+      color: #e0f2fe;
+      border: 1px solid rgba(56, 189, 248, 0.5);
+    }
+
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(10, 18, 36, 0.66);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+    }
+
+    .status-box {
+      background: rgba(5, 11, 24, 0.56);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+    .status-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #cbd5e1;
+      letter-spacing: 0.6px;
+      margin-bottom: 8px;
+    }
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      padding: 6px 0;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.2);
+    }
+    .status-row:last-child { border-bottom: none; }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .badge.ok { background: rgba(16, 185, 129, 0.24); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.5); }
+    .badge.wait { background: rgba(245, 158, 11, 0.24); color: #fcd34d; border: 1px solid rgba(251, 191, 36, 0.5); }
+    .badge.busy { background: rgba(249, 115, 22, 0.26); color: #fdba74; border: 1px solid rgba(251, 146, 60, 0.55); }
+    .badge.err { background: rgba(239, 68, 68, 0.24); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.5); }
+
+    .notice-banner {
+      display: none;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      font-weight: 600;
+    }
+    .notice-banner.busy {
+      display: block;
+      background: rgba(124, 45, 18, 0.72);
+      border: 1px solid rgba(251, 146, 60, 0.7);
+      color: #ffedd5;
+    }
+    .notice-banner.refreshing {
+      display: block;
+      background: rgba(12, 74, 110, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.7);
+      color: #e0f2fe;
+    }
+    .notice-banner.ready {
+      display: block;
+      background: rgba(6, 78, 59, 0.76);
+      border: 1px solid rgba(52, 211, 153, 0.8);
+      color: #d1fae5;
+    }
+    .notice-banner.error {
+      display: block;
+      background: rgba(127, 29, 29, 0.74);
+      border: 1px solid rgba(248, 113, 113, 0.75);
+      color: #fee2e2;
+    }
+
+    .label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 5px;
+      letter-spacing: 0.5px;
+    }
+    .pic-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(3, 7, 18, 0.62);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 700;
+      outline: none;
+      margin-bottom: 4px;
+    }
+    .pic-input::placeholder { color: #94a3b8; font-weight: 500; }
+    .pic-input:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+    }
+    .pic-hint {
+      font-size: 11px;
+      color: #fcd34d;
+      margin-bottom: 10px;
+      min-height: 15px;
+    }
+    .pic-hint.ok { color: #6ee7b7; }
+
+    .site-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 2px solid #0284c7;
+      background: rgba(3, 7, 18, 0.66);
+      color: #ffffff;
+      font-size: 20px;
+      font-weight: 800;
+      text-align: center;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      outline: none;
+      margin-bottom: 12px;
+    }
+    .site-input::placeholder { color: #64748b; }
+    .site-input:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25);
+    }
+
+    .btn-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .btn-primary {
+      flex: 1;
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.94), rgba(2, 132, 199, 0.94));
+      color: #fff;
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      border-radius: 12px;
+      padding: 13px 10px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      letter-spacing: 0.4px;
+      box-shadow: 0 6px 18px rgba(2, 132, 199, 0.35);
+      transition: opacity 0.2s ease, filter 0.2s ease;
+    }
+    .btn-primary:disabled {
+      opacity: 0.48;
+      filter: grayscale(0.45);
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    .btn-reset {
+      background: rgba(30, 41, 59, 0.78);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.38);
+      border-radius: 12px;
+      padding: 0 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-reset:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .mml-preview-box {
+      background: #0066ff;
+      border: 1px solid #38bdf8;
+      border-radius: 10px;
+      padding: 9px 12px;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 14px rgba(0, 102, 255, 0.35);
+    }
+    .mml-preview-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: #dbeafe;
+      letter-spacing: 0.5px;
+      margin-bottom: 3px;
+      text-transform: uppercase;
+    }
+    .mml-preview-text {
+      font-family: Consolas, 'SFMono-Regular', Menlo, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      color: #ffffff;
+      word-break: break-all;
+      line-height: 1.4;
+    }
+
+    .param-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      background: rgba(5, 11, 24, 0.56);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .param-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .param-item label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #cbd5e1;
+      letter-spacing: 0.3px;
+    }
+    .param-input {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      background: rgba(3, 7, 18, 0.72);
+      color: #ffffff;
+      font-family: Consolas, 'SFMono-Regular', Menlo, monospace;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+      outline: none;
+    }
+    .param-input::placeholder {
+      color: #64748b;
+      font-weight: 500;
+      font-size: 12px;
+    }
+    .param-input:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+
+    .result-card {
+      display: none;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .result-card.success {
+      display: block;
+      background: rgba(6, 78, 59, 0.62);
+      border: 1px solid rgba(52, 211, 153, 0.75);
+    }
+    .result-card.warn {
+      display: block;
+      background: rgba(120, 53, 15, 0.66);
+      border: 1px solid rgba(251, 191, 36, 0.78);
+    }
+    .result-card.error {
+      display: block;
+      background: rgba(127, 29, 29, 0.62);
+      border: 1px solid rgba(248, 113, 113, 0.75);
+    }
+    .result-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .result-header {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+    .btn-copy {
+      background: rgba(15, 23, 42, 0.78);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .btn-copy:active { opacity: 0.8; }
+
+    .result-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 0;
+    }
+    .cpri-item {
+      background: rgba(2, 6, 23, 0.74);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+    .cpri-item.cpri-ok {
+      background: rgba(6, 78, 59, 0.42);
+      border-color: rgba(52, 211, 153, 0.72);
+    }
+    .cpri-item.cpri-alert {
+      background: rgba(127, 29, 29, 0.5);
+      border-color: rgba(248, 113, 113, 0.82);
+    }
+    .cpri-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 7px;
+      margin-bottom: 7px;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.25);
+    }
+    .cpri-item.cpri-ok .cpri-top {
+      border-bottom-color: rgba(52, 211, 153, 0.32);
+    }
+    .cpri-item.cpri-alert .cpri-top {
+      border-bottom-color: rgba(248, 113, 113, 0.38);
+    }
+    .cpri-title {
+      font-family: Consolas, 'SFMono-Regular', Menlo, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      color: #e2e8f0;
+    }
+    .cpri-item.cpri-ok .cpri-title {
+      color: #6ee7b7;
+    }
+    .cpri-item.cpri-alert .cpri-title {
+      color: #fca5a5;
+    }
+    .cpri-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.2);
+      color: #bae6fd;
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .cpri-item.cpri-ok .cpri-badge {
+      background: rgba(16, 185, 129, 0.26);
+      color: #6ee7b7;
+      border-color: rgba(52, 211, 153, 0.55);
+    }
+    .cpri-item.cpri-alert .cpri-badge {
+      background: rgba(239, 68, 68, 0.32);
+      color: #fecaca;
+      border-color: rgba(248, 113, 113, 0.72);
+    }
+
+    .cpri-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .cpri-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.38fr) 10px minmax(0, 1fr);
+      align-items: start;
+      gap: 4px;
+      padding: 3px 6px;
+      border-radius: 6px;
+      background: rgba(2, 6, 23, 0.28);
+    }
+    .cpri-row.row-ok {
+      background: rgba(16, 185, 129, 0.16);
+      border-left: 3px solid #34d399;
+    }
+    .cpri-row.row-alert {
+      background: rgba(239, 68, 68, 0.24);
+      border-left: 3px solid #f87171;
+    }
+    .cpri-k {
+      font-size: 10.5px;
+      color: #cbd5e1;
+      font-weight: 600;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+    .cpri-eq {
+      font-family: Consolas, 'SFMono-Regular', Menlo, monospace;
+      font-size: 11px;
+      color: #94a3b8;
+      text-align: center;
+      line-height: 1.35;
+    }
+    .cpri-v {
+      font-family: Consolas, 'SFMono-Regular', Menlo, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+    .cpri-row.row-ok .cpri-v {
+      color: #6ee7b7;
+    }
+    .cpri-row.row-alert .cpri-v {
+      color: #f87171;
+    }
+
+    .result-detail {
+      display: none;
+      background: rgba(2, 6, 23, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .log-box {
+      background: rgba(3, 8, 20, 0.64);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .log-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 700;
+      color: #94a3b8;
+      margin-bottom: 6px;
+    }
+    .log-body {
+      height: 115px;
+      overflow-y: auto;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.45;
+      color: #bae6fd;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-layer">
+    <img id="bgImage" src="./bg.jpg" alt="" decoding="async" fetchpriority="high" onerror="this.style.display='none'" />
+  </div>
+  <div class="bg-overlay"></div>
+
+  <div id="toastNotif" class="toast-notif" role="status" aria-live="polite"></div>
+
+  <div class="header">
+    <button
+      id="btnBackHandling"
+      type="button"
+      class="btn-back-handling"
+      aria-label="Kembali ke halaman Handling Alarm"
+      title="Kembali ke Handling"
+      onclick="goBackToHandling()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M19 12H5M12 19l-7-7 7-7"
+          stroke="currentColor"
+          stroke-width="2.3"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          fill="none"
+        />
+      </svg>
+    </button>
+    <h1>🔌 DSP CPRIPORT</h1>
+    <div id="voltRectModal" style="display:inline-block;">
+      <div class="modal-title" style="display:none;"></div>
+    </div>
+    <p>TELKOMSEL • NOP MALANG (iMaster MAE Bridge)</p>
+    <div id="connectionModeBadge" class="mode-pill">🌐 Mode Cloud GAS (Siap APK Android / Web)</div>
+  </div>
+
+  <div class="card">
+    <div class="status-box">
+      <div class="status-title">STATUS KONEKSI SISTEM</div>
+      <div class="status-row">
+        <span>1. Jalur Koneksi Aplikasi</span>
+        <span id="stStep1" class="badge ok">● GAS Aktif</span>
+      </div>
+      <div class="status-row">
+        <span>2. Server / Tab iMaster MAE</span>
+        <span id="stStep2" class="badge wait">● Mengecek...</span>
+      </div>
+      <div class="status-row">
+        <span>3. Eksekusi MML (DSP CPRIPORT)</span>
+        <span id="stStep3" class="badge wait">● Standby</span>
+      </div>
+    </div>
+
+    <div id="busyBanner" class="notice-banner"></div>
+    <div id="readyBanner" class="notice-banner"></div>
+
+    <label class="label" for="picInput">NAMA PIC / TEAM</label>
+    <input id="picInput" class="pic-input" type="text" placeholder="Wajib isi nama PIC (mis: Catur)" maxlength="40" autocomplete="name" />
+    <div id="picHint" class="pic-hint">Isi Nama PIC terlebih dahulu untuk mengaktifkan tombol cek.</div>
+
+    <label class="label" for="siteIdInput">MASUKKAN SITE ID</label>
+    <input id="siteIdInput" class="site-input" type="text" placeholder="MLG917" autocomplete="off" />
+
+    <div class="btn-row">
+      <button id="btnCheckCpriPort" class="btn-primary" disabled>ISI NAMA PIC DULU</button>
+      <button id="btnReset" class="btn-reset">Reset</button>
+    </div>
+
+    <div class="mml-preview-box">
+      <div class="mml-preview-label">Preview Perintah MML</div>
+      <div id="mmlPreviewText" class="mml-preview-text">DSP CPRIPORT:PT=ALL;</div>
+    </div>
+
+    <!-- Default semua kolom KOSONG -->
+    <div class="param-grid">
+      <div class="param-item">
+        <label for="cnInput">Cabinet No.</label>
+        <input id="cnInput" class="param-input" type="number" min="0" placeholder="mis: 0" />
+      </div>
+      <div class="param-item">
+        <label for="srnInput">Subrack No.</label>
+        <input id="srnInput" class="param-input" type="number" min="0" placeholder="mis: 101" />
+      </div>
+      <div class="param-item">
+        <label for="snInput">Slot No.</label>
+        <input id="snInput" class="param-input" type="number" min="0" placeholder="mis: 0" />
+      </div>
+      <div class="param-item">
+        <label for="optnInput">Optical Port No. (OPTN)</label>
+        <input id="optnInput" class="param-input" type="number" min="0" placeholder="mis: 0 (Opsional)" />
+      </div>
+    </div>
+
+    <div id="resultCard" class="result-card">
+      <div class="result-top">
+        <div id="resultHeader" class="result-header"></div>
+        <button id="btnCopyResult" class="btn-copy" type="button" style="display:none;">Salin Hasil</button>
+      </div>
+      <div id="resultList" class="result-list"></div>
+      <div id="resultDetail" class="result-detail"></div>
+    </div>
+
+    <div class="log-box">
+      <div class="log-head">
+        <span>LOG DIAGNOSTIK</span>
+        <span id="hostLabel"></span>
+      </div>
+      <div id="logBody" class="log-body"></div>
+    </div>
+  </div>
+
+  <script>
+    const GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxHFkxWC9pu8Vpt4aePQ-iJhy3WFQG2qFNmX5eW_Okz_TIODrrPLryubExZzfQKTTJuUQ/exec';
+    const HANDLING_FALLBACK_URL = './index.html';
+
+    const picInput = document.getElementById('picInput');
+    const picHint = document.getElementById('picHint');
+    const siteIdInput = document.getElementById('siteIdInput');
+    const cnInput = document.getElementById('cnInput');
+    const srnInput = document.getElementById('srnInput');
+    const snInput = document.getElementById('snInput');
+    const optnInput = document.getElementById('optnInput');
+    const mmlPreviewText = document.getElementById('mmlPreviewText');
+    const btnCheckCpriPort = document.getElementById('btnCheckCpriPort');
+    const btnReset = document.getElementById('btnReset');
+    const btnCopyResult = document.getElementById('btnCopyResult');
+    const busyBanner = document.getElementById('busyBanner');
+    const readyBanner = document.getElementById('readyBanner');
+    const toastNotif = document.getElementById('toastNotif');
+    const resultCard = document.getElementById('resultCard');
+    const resultHeader = document.getElementById('resultHeader');
+    const resultList = document.getElementById('resultList');
+    const resultDetail = document.getElementById('resultDetail');
+    const logBody = document.getElementById('logBody');
+    const stStep1 = document.getElementById('stStep1');
+    const stStep2 = document.getElementById('stStep2');
+    const stStep3 = document.getElementById('stStep3');
+    const modeBadge = document.getElementById('connectionModeBadge');
+
+    document.getElementById('hostLabel').textContent = location.hostname || 'local';
+
+    const savedPic = (localStorage.getItem('volt_pic_name') || '').trim();
+    if (savedPic) picInput.value = savedPic;
+
+    let activeReqId = '';
+    let activeResetId = '';
+    let lastReadyNotifiedId = '';
+    let lastBusyNotifKey = '';
+    let lastResetToastId = '';
+    let lastCopyText = '';
+    let pollTimer = null;
+    let resetPollTimer = null;
+    let toastTimer = null;
+    let serverBusyByOther = false;
+    let serverActivePic = '';
+    let serverActiveSite = '';
+    let serverActiveCmd = '';
+    let serverResetting = false;
+
+    const CPRI_FIELD_DEFS = [
+      { key: 'cn', label: 'Cabinet No.', regex: /^cabinet\s*no\.?$/i },
+      { key: 'srn', label: 'Subrack No.', regex: /^subrack\s*no\.?$/i },
+      { key: 'sn', label: 'Slot No.', regex: /^slot\s*no\.?$/i },
+      { key: 'portType', label: 'Port Type', regex: /^port\s*type$/i },
+      { key: 'pn', label: 'Port No.', regex: /^port\s*no\.?$/i },
+      { key: 'subPortNo', label: 'Sub Port No.', regex: /^sub\s*port\s*no\.?$/i },
+      { key: 'installStatus', label: 'Install Status', regex: /^install(?:ed)?\s*status$/i },
+      { key: 'sfpModuleType', label: 'SFP Module Type', regex: /^sfp\s*module\s*type$/i },
+      { key: 'adminStatus', label: 'Administrative Status', regex: /^administrative\s*status$/i },
+      { key: 'bitRate', label: 'CPRI Bit Rate(bit/s)', regex: /^cpri\s*bit\s*rate(?:\s*\(([^)]*)\))?$/i },
+      { key: 'portMode', label: 'CPRI Port Mode', regex: /^cpri\s*port\s*mode$/i },
+      { key: 'muxStatus', label: 'CPRI Port Mux Status', regex: /^cpri\s*port\s*mux\s*status$/i },
+      { key: 'availabilityStatus', label: 'Availability Status', regex: /^availability\s*status$/i }
+    ];
+
+    function buildMmlCommand() {
+      const cn = cnInput.value.trim();
+      const srn = srnInput.value.trim();
+      const sn = snInput.value.trim();
+      const optn = optnInput.value.trim();
+
+      const params = [];
+      if (cn !== '') params.push(`CN=${cn}`);
+      if (srn !== '') params.push(`SRN=${srn}`);
+      if (sn !== '') params.push(`SN=${sn}`);
+      params.push('PT=ALL');
+      if (optn !== '') params.push(`OPTN=${optn}`);
+
+      return `DSP CPRIPORT:${params.join(',')};`;
+    }
+
+    function updateMmlPreview() {
+      mmlPreviewText.textContent = buildMmlCommand();
+    }
+
+    [cnInput, srnInput, snInput, optnInput].forEach((el) => {
+      el.addEventListener('input', updateMmlPreview);
+    });
+    updateMmlPreview();
+
+    function getPicName() {
+      return (picInput.value || '').trim();
+    }
+
+    function updatePicHint() {
+      const pic = getPicName();
+      if (pic) {
+        picHint.textContent = `Aktif sebagai: ${pic}`;
+        picHint.className = 'pic-hint ok';
+      } else {
+        picHint.textContent = 'Isi Nama PIC terlebih dahulu untuk mengaktifkan tombol cek.';
+        picHint.className = 'pic-hint';
+      }
+    }
+
+    function syncCheckButtonState() {
+      updatePicHint();
+      if (activeReqId) {
+        btnCheckCpriPort.disabled = true;
+        btnCheckCpriPort.textContent = '⏳ SEDANG MENGECEK...';
+        return;
+      }
+      if (serverResetting || resetPollTimer) {
+        btnCheckCpriPort.disabled = true;
+        btnCheckCpriPort.textContent = '🔄 REFRESH TAB PC...';
+        return;
+      }
+      if (serverBusyByOther) {
+        btnCheckCpriPort.disabled = true;
+        btnCheckCpriPort.textContent = `⏳ Dipakai: ${serverActivePic || 'TEAM LAIN'}`;
+        return;
+      }
+      if (!getPicName()) {
+        btnCheckCpriPort.disabled = true;
+        btnCheckCpriPort.textContent = 'ISI NAMA PIC DULU';
+        return;
+      }
+      btnCheckCpriPort.disabled = false;
+      btnCheckCpriPort.textContent = '🚀 JALANKAN DSP CPRIPORT';
+    }
+
+    picInput.addEventListener('input', () => {
+      const val = getPicName();
+      if (val) {
+        localStorage.setItem('volt_pic_name', val);
+      } else {
+        localStorage.removeItem('volt_pic_name');
+      }
+      syncCheckButtonState();
+    });
+
+    siteIdInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !btnCheckCpriPort.disabled) {
+        btnCheckCpriPort.click();
+      }
+    });
+
+    function buildUrl(base, params) {
+      const qs = Object.entries(params)
+        .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+        .join('&');
+      return `${base}${base.includes('?') ? '&' : '?'}${qs}`;
+    }
+
+    async function fetchJsonNoCache(url, timeoutMs = 8000) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { method: 'GET', cache: 'no-store', signal: ctrl.signal });
+        return await res.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function addLog(msg, tone = 'info') {
+      const now = new Date();
+      const ts = now.toTimeString().slice(0, 8).replace(/:/g, '.');
+      const div = document.createElement('div');
+      if (tone === 'err' || tone === true) div.style.color = '#fca5a5';
+      else if (tone === 'ok') div.style.color = '#6ee7b7';
+      else if (tone === 'warn') div.style.color = '#fcd34d';
+      div.textContent = `[${ts}] ${msg}`;
+      logBody.appendChild(div);
+      logBody.scrollTop = logBody.scrollHeight;
+    }
+
+    function setBadge(el, type, text) {
+      el.className = 'badge ' + type;
+      el.textContent = text;
+    }
+
+    function setBanner(el, type, text) {
+      if (!text) {
+        el.className = 'notice-banner';
+        el.textContent = '';
+        return;
+      }
+      el.className = 'notice-banner ' + type;
+      el.textContent = text;
+    }
+
+    function showToast(type, text, durationMs = 4500) {
+      if (!text) return;
+      clearTimeout(toastTimer);
+      toastNotif.className = `toast-notif ${type} show`;
+      toastNotif.textContent = text;
+      toastTimer = setTimeout(() => {
+        toastNotif.classList.remove('show');
+      }, durationMs);
+    }
+
+    function notifyReadyFeedback() {
+      try {
+        if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+      } catch (e) {}
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 880;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => {
+          osc.stop();
+          ctx.close().catch(() => {});
+        }, 160);
+      } catch (e) {}
+    }
+
+    function hasLocalTampermonkeyBridge() {
+      return Boolean(window.__tmVoltBridgeReady || document.getElementById('tmBridgeBadge'));
+    }
+
+    function isEmptyValue(raw) {
+      const s = String(raw || '').trim();
+      return !s || /^(null|n\/a|na|--|-)$/i.test(s);
+    }
+
+    function evaluateCpriPortStatus(item) {
+      const installRaw = String(item.installStatus || '').trim();
+      const adminRaw = String(item.adminStatus || '').trim();
+      const availRaw = String(item.availabilityStatus || '').trim();
+
+      const installChecked = !isEmptyValue(installRaw);
+      const installBad = installChecked && !/^in\s*position$/i.test(installRaw);
+
+      const adminChecked = !isEmptyValue(adminRaw);
+      const adminBad = adminChecked && !/^unblocked$/i.test(adminRaw);
+
+      const availChecked = !isEmptyValue(availRaw);
+      const availBad = availChecked && !/^normal$/i.test(availRaw);
+
+      const hasChecked = installChecked || adminChecked || availChecked;
+      const isAlert = installBad || adminBad || availBad;
+
+      const issues = [];
+      if (installBad) issues.push(installRaw.toUpperCase());
+      if (adminBad) issues.push(adminRaw.toUpperCase());
+      if (availBad) issues.push(availRaw.toUpperCase());
+
+      let statusLabel = 'N/A';
+      if (isAlert) statusLabel = issues.length === 1 ? issues[0] : 'ABNORMAL';
+      else if (hasChecked) statusLabel = 'NORMAL';
+
+      return {
+        installChecked,
+        installBad,
+        adminChecked,
+        adminBad,
+        availChecked,
+        availBad,
+        hasChecked,
+        isAlert,
+        statusLabel
+      };
+    }
+
+    function splitTableLine(line) {
+      if (line.includes('\t')) {
+        return line.split('\t').map((p) => p.trim());
+      }
+      return line.trim().split(/\s{2,}/).map((p) => p.trim());
+    }
+
+    function parseTableCpriEntries(lines) {
+      const entries = [];
+      let colMap = null;
+
+      for (let i = 0; i < lines.length; i++) {
+        const rawLine = lines[i];
+        const line = rawLine.trim();
+        if (!line) continue;
+        if (/^\(Number\s+of\s+results/i.test(line) || /^1\s+reports/i.test(line) || /^-{3,}\s*END/i.test(line)) break;
+        if (/^[-=\s]+$/.test(line)) continue;
+
+        if (!line.includes('=') && /cabinet\s*no/i.test(line) && /slot\s*no/i.test(line)) {
+          const headers = splitTableLine(rawLine);
+          colMap = {};
+          headers.forEach((h, idx) => {
+            const cleanH = h.trim();
+            const matchedDef = CPRI_FIELD_DEFS.find((def) => def.regex.test(cleanH));
+            if (matchedDef) colMap[idx] = matchedDef.key;
+          });
+          continue;
+        }
+
+        if (!colMap || Object.keys(colMap).length < 3) continue;
+
+        const parts = splitTableLine(rawLine);
+        if (parts.length < 3) continue;
+
+        const item = {};
+        let fieldCount = 0;
+        Object.entries(colMap).forEach(([idxStr, key]) => {
+          const idx = Number(idxStr);
+          if (idx < parts.length) {
+            item[key] = parts[idx];
+            if (parts[idx] !== '') fieldCount++;
+          }
+        });
+        if (fieldCount >= 2 && (item.cn !== undefined || item.sn !== undefined || item.availabilityStatus !== undefined)) {
+          entries.push(item);
+        }
+      }
+      return entries;
+    }
+
+    function parseVerticalCpriEntries(lines) {
+      const entries = [];
+      let current = null;
+
+      function commitCurrent() {
+        if (!current) return;
+        if (Object.keys(current).length >= 2) {
+          entries.push(current);
+        }
+        current = null;
+      }
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+        if (/^\(Number\s+of\s+results/i.test(line) || /^1\s+reports/i.test(line) || /^-{3,}\s*END/i.test(line)) {
+          commitCurrent();
+          break;
+        }
+        if (/^[-=\s]+$/.test(line)) continue;
+
+        const eqIdx = line.indexOf('=');
+        if (eqIdx === -1) continue;
+
+        const keyText = line.slice(0, eqIdx).trim();
+        const valText = line.slice(eqIdx + 1).trim();
+
+        const matchedDef = CPRI_FIELD_DEFS.find((def) => def.regex.test(keyText));
+        if (!matchedDef) continue;
+
+        if (matchedDef.key === 'cn' && current && current.cn !== undefined) {
+          commitCurrent();
+        }
+        if (!current) current = {};
+        if (current[matchedDef.key] !== undefined && matchedDef.key !== 'cn') {
+          commitCurrent();
+          current = {};
+        }
+
+        current[matchedDef.key] = valText;
+      }
+      commitCurrent();
+      return entries;
+    }
+
+    /* Parser hasil DSP CPRIPORT (format vertikal Display CpriPort Dynamic Information maupun tabel) */
+    function parseCpriPortEntries(rawText) {
+      const text = String(rawText || '');
+      if (
+        !/cpriport\s+dynamic\s+information/i.test(text) &&
+        !/cabinet\s*no/i.test(text) &&
+        !/cpri\s*bit\s*rate/i.test(text) &&
+        !/availability\s*status/i.test(text)
+      ) {
+        return [];
+      }
+      const lines = text.split(/\r?\n/);
+      const tableEntries = parseTableCpriEntries(lines);
+      if (tableEntries.length > 0) return tableEntries;
+      return parseVerticalCpriEntries(lines);
+    }
+
+    function formatEntryCopyText(item) {
+      const evalRes = evaluateCpriPortStatus(item);
+      const lines = CPRI_FIELD_DEFS.map((def) => {
+        const val = item[def.key] !== undefined && item[def.key] !== '' ? item[def.key] : '-';
+        return `${def.label} = ${val}`;
+      });
+      lines.push(`Status = ${evalRes.statusLabel}`);
+      return lines.join('\n');
+    }
+
+    function renderCpriPortEntries(entries) {
+      resultList.innerHTML = '';
+      if (!entries || entries.length === 0) return { alertCount: 0, normalCount: 0 };
+
+      let alertCount = 0;
+      let normalCount = 0;
+
+      entries.forEach((item) => {
+        const evalRes = evaluateCpriPortStatus(item);
+        if (evalRes.isAlert) alertCount++;
+        else if (evalRes.hasChecked) normalCount++;
+
+        const card = document.createElement('div');
+        if (evalRes.isAlert) card.className = 'cpri-item cpri-alert';
+        else if (evalRes.hasChecked) card.className = 'cpri-item cpri-ok';
+        else card.className = 'cpri-item';
+
+        const top = document.createElement('div');
+        top.className = 'cpri-top';
+
+        const titleEl = document.createElement('span');
+        titleEl.className = 'cpri-title';
+        const locCn = item.cn !== undefined && item.cn !== '' ? item.cn : '-';
+        const locSrn = item.srn !== undefined && item.srn !== '' ? item.srn : '-';
+        const locSn = item.sn !== undefined && item.sn !== '' ? item.sn : '-';
+        const locPn = item.pn !== undefined && item.pn !== '' ? item.pn : '-';
+        titleEl.textContent = `CN ${locCn} / SRN ${locSrn} / SN ${locSn} / PN ${locPn}`;
+
+        const badge = document.createElement('span');
+        badge.className = 'cpri-badge';
+        badge.textContent = evalRes.statusLabel;
+
+        top.appendChild(titleEl);
+        top.appendChild(badge);
+
+        const rows = document.createElement('div');
+        rows.className = 'cpri-rows';
+
+        CPRI_FIELD_DEFS.forEach((def) => {
+          const row = document.createElement('div');
+          row.className = 'cpri-row';
+
+          if (def.key === 'installStatus' && evalRes.installChecked) {
+            row.classList.add(evalRes.installBad ? 'row-alert' : 'row-ok');
+          } else if (def.key === 'adminStatus' && evalRes.adminChecked) {
+            row.classList.add(evalRes.adminBad ? 'row-alert' : 'row-ok');
+          } else if (def.key === 'availabilityStatus' && evalRes.availChecked) {
+            row.classList.add(evalRes.availBad ? 'row-alert' : 'row-ok');
+          }
+
+          const kEl = document.createElement('span');
+          kEl.className = 'cpri-k';
+          kEl.textContent = def.label;
+
+          const eqEl = document.createElement('span');
+          eqEl.className = 'cpri-eq';
+          eqEl.textContent = '=';
+
+          const vEl = document.createElement('span');
+          vEl.className = 'cpri-v';
+          const val = item[def.key] !== undefined && item[def.key] !== '' ? item[def.key] : '-';
+          vEl.textContent = val;
+
+          row.appendChild(kEl);
+          row.appendChild(eqEl);
+          row.appendChild(vEl);
+          rows.appendChild(row);
+        });
+
+        card.appendChild(top);
+        card.appendChild(rows);
+        resultList.appendChild(card);
+      });
+
+      return { alertCount, normalCount };
+    }
+
+    btnCopyResult.addEventListener('click', async () => {
+      if (!lastCopyText) return;
+      let copied = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(lastCopyText);
+          copied = true;
+        }
+      } catch (e) {}
+
+      if (!copied) {
+        const ta = document.createElement('textarea');
+        ta.value = lastCopyText;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          copied = document.execCommand('copy');
+        } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      if (copied) {
+        btnCopyResult.textContent = 'Tersalin ✓';
+        showToast('ready', '✅ Hasil DSP CPRIPORT disalin ke clipboard.', 2500);
+        setTimeout(() => { btnCopyResult.textContent = 'Salin Hasil'; }, 1800);
+      }
+    });
+
+    function applyServerStatus(json) {
+      if (!json || !json.ok) {
+        setBadge(stStep2, 'err', '● Gagal Cek GAS');
+        return false;
+      }
+
+      if (!json.online) {
+        serverBusyByOther = false;
+        serverResetting = false;
+        serverActivePic = '';
+        serverActiveSite = '';
+        serverActiveCmd = '';
+        lastBusyNotifKey = '';
+        setBadge(stStep2, 'err', '● Offline (PC Mati)');
+        setBanner(busyBanner, '', '');
+        syncCheckButtonState();
+        return false;
+      }
+
+      if (json.resetting) {
+        serverResetting = true;
+        serverBusyByOther = false;
+        serverActivePic = json.resetPic || '';
+        setBadge(stStep2, 'wait', '● Refreshing PC...');
+        setBanner(busyBanner, '', '');
+        const resetMsg = `🔄 Tab PC server sedang di-refresh oleh ${json.resetPic || 'team lain'}. Tunggu notifikasi READY...`;
+        if (!resetPollTimer) {
+          setBanner(readyBanner, 'refreshing', resetMsg);
+          if (json.resetId && json.resetId !== lastResetToastId) {
+            lastResetToastId = json.resetId;
+            showToast('refreshing', resetMsg, 5000);
+          }
+        }
+        syncCheckButtonState();
+        return true;
+      }
+
+      serverResetting = false;
+
+      if (json.busy && json.activeRequestId !== activeReqId) {
+        serverBusyByOther = true;
+        serverActivePic = json.activePic || 'TEAM LAIN';
+        serverActiveSite = json.activeSiteId || '-';
+        serverActiveCmd = json.activeCommandType || 'DSP CPRIPORT';
+        const sec = Number(json.elapsedSec || 0);
+        const notifMsg = `⚠️ Server sedang dipakai oleh ${serverActivePic} untuk cek ${serverActiveCmd} site ${serverActiveSite} (${sec} dtk). Tunggu selesai agar tidak tabrakan.`;
+
+        setBadge(stStep2, 'busy', `● Dipakai: ${serverActivePic}`);
+        setBanner(readyBanner, '', '');
+        setBanner(busyBanner, 'busy', notifMsg);
+
+        const busyKey = `${serverActivePic}|${serverActiveSite}|${serverActiveCmd}`;
+        if (busyKey !== lastBusyNotifKey) {
+          lastBusyNotifKey = busyKey;
+          showToast('busy', `⚠️ ${serverActivePic} sedang cek ${serverActiveCmd} (${serverActiveSite}). Tunggu selesai.`, 5500);
+          addLog(`Server sedang dipakai ${serverActivePic} (${serverActiveCmd} • ${serverActiveSite})`, 'warn');
+        }
+        syncCheckButtonState();
+        return true;
+      }
+
+      const wasBusy = Boolean(lastBusyNotifKey);
+      lastBusyNotifKey = '';
+      serverBusyByOther = false;
+      serverActivePic = '';
+      serverActiveSite = '';
+      serverActiveCmd = '';
+      setBanner(busyBanner, '', '');
+
+      if (json.resetStatus === 'READY') {
+        setBadge(stStep2, 'ok', '● Online (READY)');
+        if (!activeReqId) setBadge(stStep3, 'ok', '● READY');
+        if (json.resetId && json.resetId !== lastReadyNotifiedId && !resetPollTimer) {
+          const readyTxt = `✅ ${json.resetMessage || 'Tab MML sudah refresh dan READY digunakan.'}`;
+          setBanner(readyBanner, 'ready', readyTxt);
+          showToast('ready', readyTxt, 4500);
+        }
+      } else {
+        setBadge(stStep2, 'ok', '● Online (PC Siap)');
+        if (!resetPollTimer && !lastReadyNotifiedId && readyBanner.classList.contains('refreshing')) {
+          setBanner(readyBanner, '', '');
+        }
+        if (wasBusy && !activeReqId) {
+          showToast('ready', '✅ Server sudah kosong dan siap dipakai!', 3500);
+          addLog('Server kembali kosong & siap digunakan.', 'ok');
+        }
+      }
+
+      syncCheckButtonState();
+      return true;
+    }
+
+    async function checkRemoteServerStatus() {
+      if (!hasLocalTampermonkeyBridge()) {
+        setBadge(stStep1, 'ok', '● GAS Aktif');
+      }
+      try {
+        const json = await fetchJsonNoCache(buildUrl(GAS_WEBAPP_URL, { action: 'status' }), 7000);
+        return applyServerStatus(json);
+      } catch (e) {
+        if (!hasLocalTampermonkeyBridge()) {
+          setBadge(stStep2, 'err', '● Gagal Cek GAS');
+        }
+        return false;
+      }
+    }
+
+    syncCheckButtonState();
+    setTimeout(() => {
+      if (hasLocalTampermonkeyBridge()) {
+        modeBadge.textContent = '🟢 Mode Lokal PC (Bridge Tampermonkey Aktif)';
+        setBadge(stStep1, 'ok', '● Terhubung');
+        setBadge(stStep2, 'ok', '● Terhubung');
+      } else {
+        modeBadge.textContent = '🌐 Mode Cloud GAS (Siap APK Android / Web)';
+      }
+      checkRemoteServerStatus();
+    }, 600);
+
+    setInterval(() => {
+      if (!pollTimer && !resetPollTimer) {
+        checkRemoteServerStatus();
+      }
+    }, 5000);
+
+    function stopPolling() {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    function stopResetPolling() {
+      if (resetPollTimer) {
+        clearInterval(resetPollTimer);
+        resetPollTimer = null;
+      }
+    }
+
+    function showFinalResult(data) {
+      stopPolling();
+      activeReqId = '';
+      resultList.innerHTML = '';
+
+      if (data.ok) {
+        const outText = data.detail || data.result || data.cpriport || 'Operasi berhasil.';
+        const isOnlyStart = /Status\s*=\s*Start/i.test(outText)
+          && !/Cabinet\s*No/i.test(outText)
+          && !/CpriPort\s+Dynamic\s+Information/i.test(outText)
+          && !/Availability\s*Status/i.test(outText);
+        const entries = parseCpriPortEntries(outText);
+
+        setBadge(stStep2, 'ok', '● Online (PC Siap)');
+        if (isOnlyStart) {
+          setBadge(stStep3, 'wait', '● Baru Status Start');
+          resultCard.className = 'result-card warn';
+          resultHeader.style.color = '#fcd34d';
+          resultHeader.textContent = `⚠️ Output masih "Status = Start" (Tampermonkey belum menunggu hasil DSP CPRIPORT)`;
+          resultList.style.display = 'none';
+          resultDetail.style.display = 'block';
+          resultDetail.textContent = outText;
+          addLog(`PERINGATAN: Output ${data.siteId} berhenti di Status = Start.`, 'warn');
+          lastCopyText = `DSP CPRIPORT ${data.siteId}\n${buildMmlCommand()}\n\n${outText}`;
+        } else if (entries.length > 0) {
+          const { alertCount } = renderCpriPortEntries(entries);
+          if (alertCount > 0) {
+            setBadge(stStep3, 'err', '● Abnormal');
+            resultCard.className = 'result-card error';
+            resultHeader.style.color = '#fca5a5';
+            resultHeader.textContent = `⚠️ Hasil DSP CPRIPORT • ${data.siteId} (${alertCount}/${entries.length} abnormal)`;
+            addLog(`ALERT DSP CPRIPORT: ${data.siteId} (${alertCount}/${entries.length} abnormal)`, 'err');
+            showToast('error', `⚠️ DSP CPRIPORT ${data.siteId}: ${alertCount} port abnormal!`, 4500);
+          } else {
+            setBadge(stStep3, 'ok', '● Sukses (Normal)');
+            resultCard.className = 'result-card success';
+            resultHeader.style.color = '#6ee7b7';
+            resultHeader.textContent = `✅ Hasil DSP CPRIPORT • ${data.siteId} (${entries.length} data • NORMAL)`;
+            addLog(`SUKSES DSP CPRIPORT: ${data.siteId} (${entries.length} data)`, 'ok');
+            showToast('ready', `✅ DSP CPRIPORT ${data.siteId} selesai.`, 3500);
+          }
+          resultList.style.display = 'flex';
+          resultDetail.style.display = 'none';
+          resultDetail.textContent = '';
+
+          const formattedBlocks = entries.map(formatEntryCopyText).join('\n\n------------------------\n\n');
+          lastCopyText = `DSP CPRIPORT ${data.siteId}\n${buildMmlCommand()}\n\n${formattedBlocks}`;
+        } else {
+          setBadge(stStep3, 'ok', '● Sukses');
+          resultCard.className = 'result-card success';
+          resultHeader.style.color = '#6ee7b7';
+          resultHeader.textContent = `✅ Hasil DSP CPRIPORT • ${data.siteId} (${data.status || 'SELESAI'})`;
+          resultList.style.display = 'none';
+          resultDetail.style.display = 'block';
+          resultDetail.textContent = outText;
+          addLog(`SUKSES DSP CPRIPORT: ${data.siteId}`, 'ok');
+          showToast('ready', `✅ DSP CPRIPORT ${data.siteId} selesai.`, 3500);
+          lastCopyText = `DSP CPRIPORT ${data.siteId}\n${buildMmlCommand()}\n\n${outText}`;
+        }
+
+        btnCopyResult.style.display = 'inline-block';
+        btnCopyResult.textContent = 'Salin Hasil';
+      } else {
+        btnCopyResult.style.display = 'none';
+        lastCopyText = '';
+        resultList.style.display = 'none';
+
+        if (data.offline) {
+          setBadge(stStep2, 'err', '● Offline (PC Mati)');
+          setBadge(stStep3, 'err', '● Dibatalkan');
+        } else if (data.busy) {
+          const activeName = data.activePic || 'TEAM LAIN';
+          setBadge(stStep2, 'busy', `● Dipakai: ${activeName}`);
+          setBadge(stStep3, 'wait', '● Menunggu');
+          serverBusyByOther = !data.resetting;
+          serverResetting = Boolean(data.resetting);
+          serverActivePic = activeName;
+          setBanner(busyBanner, 'busy', `⚠️ ${data.message || 'Server sedang dipakai team lain.'}`);
+          showToast('busy', `⚠️ ${data.message || `Server sedang dipakai oleh ${activeName}.`}`, 5000);
+        } else if (data.cancelled) {
+          setBadge(stStep3, 'wait', '● Dibatalkan');
+        } else {
+          setBadge(stStep3, 'err', '● Gagal MML');
+        }
+
+        resultCard.className = 'result-card error';
+        resultHeader.style.color = '#fca5a5';
+        resultHeader.textContent = data.busy
+          ? `⏳ Server Sedang Dipakai (${data.activePic || 'TEAM LAIN'})`
+          : `❌ Gagal: ${data.message || 'Eksekusi gagal'}`;
+        resultDetail.style.display = 'block';
+        resultDetail.textContent = data.detail || data.message || '';
+        addLog(`${data.busy ? 'INFO' : 'ERROR'}: ${data.message || 'Eksekusi gagal'}`, data.busy ? 'warn' : 'err');
+      }
+
+      syncCheckButtonState();
+      if (!data.busy && !resetPollTimer) {
+        setTimeout(checkRemoteServerStatus, 1500);
+      }
+    }
+
+    window.addEventListener('TM_VOLT_RECT_RESULT', (e) => {
+      const data = e && e.detail;
+      if (!data || (activeReqId && data.requestId && data.requestId !== activeReqId)) return;
+
+      if (data.progress) {
+        setBadge(stStep2, 'ok', '● Terhubung');
+        setBadge(stStep3, 'wait', '● Berjalan...');
+        addLog(data.message || 'Memproses...');
+        return;
+      }
+      showFinalResult(data);
+    });
+
+    async function runViaGasQueue(siteId, reqId, pic, mmlCommand) {
+      setBadge(stStep1, 'ok', '● GAS Aktif');
+      setBadge(stStep2, 'wait', '● Cek Server PC...');
+      addLog(`📡 Mengecek koneksi PC iMaster MAE (PIC: ${pic})...`);
+
+      const enqueueUrl = buildUrl(GAS_WEBAPP_URL, {
+        action: 'enqueue',
+        siteId,
+        requestId: reqId,
+        pic,
+        checkType: 'DSPCPRIPORT',
+        commandType: 'DSP CPRIPORT',
+        mmlCommand,
+        cn: cnInput.value.trim(),
+        srn: srnInput.value.trim(),
+        sn: snInput.value.trim(),
+        pt: 'ALL',
+        optn: optnInput.value.trim()
+      });
+      const json = await fetchJsonNoCache(enqueueUrl, 10000);
+
+      if (!json.ok) {
+        showFinalResult({
+          ok: false,
+          offline: Boolean(json.offline),
+          busy: Boolean(json.busy),
+          resetting: Boolean(json.resetting),
+          activePic: json.activePic || '',
+          siteId,
+          message: json.message || 'Server PC iMaster MAE sedang tidak tersedia.'
+        });
+        return;
+      }
+
+      setBanner(readyBanner, '', '');
+      setBanner(busyBanner, '', '');
+      setBadge(stStep2, 'ok', '● Online (PC Siap)');
+      setBadge(stStep3, 'wait', '● Mengantre...');
+      addLog(`⏳ Antrean DSP CPRIPORT diterima (${reqId}). PC segera memproses...`);
+
+      let lastProgress = '';
+      let attempts = 0;
+
+      pollTimer = setInterval(async () => {
+        attempts++;
+        if (attempts > 68) {
+          showFinalResult({
+            ok: false,
+            siteId,
+            message: 'Timeout menunggu hasil DSP CPRIPORT dari PC iMaster MAE.'
+          });
+          return;
+        }
+
+        try {
+          const pJson = await fetchJsonNoCache(
+            buildUrl(GAS_WEBAPP_URL, { action: 'poll', requestId: reqId }),
+            8000
+          );
+          if (!pJson.ok) return;
+
+          if (pJson.status === 'PROCESSING') {
+            setBadge(stStep3, 'wait', '● Eksekusi MML');
+          }
+
+          if (pJson.progress && pJson.progress !== lastProgress) {
+            lastProgress = pJson.progress;
+            addLog(`⚙️ ${pJson.progress}`);
+          }
+
+          if (pJson.status === 'DONE') {
+            showFinalResult({
+              ok: true,
+              requestId: reqId,
+              siteId,
+              result: pJson.result || pJson.voltage,
+              cpriport: pJson.result || pJson.voltage,
+              status: pJson.mmlStatus || 'NORMAL (DSP CPRIPORT)',
+              detail: pJson.detail
+            });
+          } else if (pJson.status === 'CANCELLED') {
+            showFinalResult({
+              ok: false,
+              cancelled: true,
+              requestId: reqId,
+              siteId,
+              message: pJson.progress || 'Pengecekan dibatalkan karena tombol Reset ditekan.'
+            });
+          } else if (pJson.status === 'ERROR' || pJson.status === 'TIMEOUT') {
+            showFinalResult({
+              ok: false,
+              requestId: reqId,
+              siteId,
+              message: pJson.result || pJson.voltage || pJson.progress || 'Gagal eksekusi DSP CPRIPORT di iMaster MAE',
+              detail: pJson.detail
+            });
+          }
+        } catch (pollErr) {}
+      }, 2000);
+    }
+
+    async function runResetAndWaitReady() {
+      const pic = getPicName() || 'TEAM / APK';
+
+      if (serverBusyByOther && serverActivePic) {
+        const confirmReset = confirm(
+          `Server sedang dipakai oleh ${serverActivePic}${serverActiveCmd ? ` untuk ${serverActiveCmd}` : ''}${serverActiveSite ? ` (${serverActiveSite})` : ''}.\nYakin ingin membatalkan & me-refresh tab PC server?`
+        );
+        if (!confirmReset) return;
+      }
+
+      stopPolling();
+      stopResetPolling();
+      activeReqId = '';
+      lastReadyNotifiedId = '';
+      siteIdInput.value = '';
+      resultCard.className = 'result-card';
+      resultList.innerHTML = '';
+      resultList.style.display = 'none';
+      resultDetail.textContent = '';
+      resultDetail.style.display = 'none';
+      btnCopyResult.style.display = 'none';
+      lastCopyText = '';
+      logBody.innerHTML = '';
+      setBanner(busyBanner, '', '');
+
+      const resetId = 'RST-' + Date.now() + '-' + Math.floor(Math.random() * 900 + 100);
+      activeResetId = resetId;
+      serverResetting = true;
+      serverBusyByOther = false;
+      btnReset.disabled = true;
+      setBadge(stStep2, 'wait', '● Mengirim Reset...');
+      setBadge(stStep3, 'wait', '● Refreshing...');
+      setBanner(readyBanner, 'refreshing', '🔄 Mengirim perintah refresh ke PC server...');
+      syncCheckButtonState();
+      addLog(`🔄 Reset ditekan oleh ${pic}. Meminta PC me-refresh tab MML...`);
+
+      try {
+        const json = await fetchJsonNoCache(
+          buildUrl(GAS_WEBAPP_URL, { action: 'reset', pic, resetId }),
+          10000
+        );
+
+        if (!json.ok) {
+          serverResetting = false;
+          btnReset.disabled = false;
+          setBanner(readyBanner, 'error', `⚠️ ${json.message || 'Gagal mengirim perintah reset.'}`);
+          addLog(`ERROR Reset: ${json.message || 'Gagal'}`, 'err');
+          syncCheckButtonState();
+          return;
+        }
+
+        if (!('online' in json) || !json.resetId) {
+          serverResetting = false;
+          btnReset.disabled = false;
+          setBadge(stStep2, 'ok', '● Online (PC Siap)');
+          setBadge(stStep3, 'err', '● GAS Lama');
+          setBanner(readyBanner, 'error', '⚠️ Skrip GAS belum di-deploy New version (action=reset belum aktif).');
+          showToast('error', '⚠️ GAS belum di-deploy New version.', 5000);
+          addLog('GAS masih versi lama (tidak ada resetId). Deploy ulang sebagai New version.', 'err');
+          syncCheckButtonState();
+          return;
+        }
+
+        if (!json.online || json.status === 'OFFLINE') {
+          serverResetting = false;
+          btnReset.disabled = false;
+          setBadge(stStep2, 'err', '● Offline (PC Mati)');
+          setBadge(stStep3, 'wait', '● Standby');
+          setBanner(readyBanner, 'error', '⚠️ Antrean dibersihkan, tetapi PC iMaster MAE sedang OFFLINE.');
+          showToast('error', '⚠️ PC iMaster MAE sedang OFFLINE.', 4000);
+          addLog('PC server OFFLINE. Nyalakan tab MML di PC terlebih dahulu.', 'warn');
+          syncCheckButtonState();
+          return;
+        }
+
+        setBanner(readyBanner, 'refreshing', '🔄 Tab MML di PC server sedang di-refresh. Tunggu notifikasi READY...');
+        addLog('⏳ Menunggu konfirmasi READY dari PC server...');
+        btnReset.disabled = false;
+
+        let attempts = 0;
+        let lastMsg = '';
+
+        resetPollTimer = setInterval(async () => {
+          attempts++;
+          if (attempts > 48) {
+            stopResetPolling();
+            serverResetting = false;
+            setBadge(stStep2, 'err', '● Refresh Timeout');
+            setBadge(stStep3, 'wait', '● Standby');
+            setBanner(readyBanner, 'error', '⚠️ Timeout menunggu notifikasi READY (> 90 detik). Cek tab MML di PC server.');
+            addLog('TIMEOUT menunggu tab PC READY.', 'err');
+            syncCheckButtonState();
+            return;
+          }
+
+          try {
+            const rs = await fetchJsonNoCache(
+              buildUrl(GAS_WEBAPP_URL, { action: 'reset_status', resetId }),
+              8000
+            );
+            if (!rs || !rs.ok) return;
+
+            if (rs.message && rs.message !== lastMsg && rs.status !== 'READY') {
+              lastMsg = rs.message;
+              addLog(`ℹ️ ${rs.message}`);
+            }
+
+            if (rs.status === 'READY' && rs.matchesId !== false) {
+              stopResetPolling();
+              serverResetting = false;
+              lastReadyNotifiedId = rs.resetId || resetId;
+              setBadge(stStep2, 'ok', '● Online (READY)');
+              setBadge(stStep3, 'ok', '● READY');
+              const readyText = `✅ READY! ${rs.message || 'Tab MML di PC server sudah selesai refresh dan siap digunakan.'}`;
+              setBanner(readyBanner, 'ready', readyText);
+              showToast('ready', readyText, 4500);
+              addLog('✅ Server READY! Tab MML sudah siap menerima pengecekan.', 'ok');
+              notifyReadyFeedback();
+              syncCheckButtonState();
+              siteIdInput.focus();
+            } else if (rs.status === 'TIMEOUT' || rs.status === 'OFFLINE') {
+              stopResetPolling();
+              serverResetting = false;
+              setBadge(stStep2, 'err', rs.status === 'OFFLINE' ? '● Offline (PC Mati)' : '● Refresh Timeout');
+              setBadge(stStep3, 'wait', '● Standby');
+              setBanner(readyBanner, 'error', `⚠️ ${rs.message || 'Tab PC belum merespons refresh.'}`);
+              addLog(`ERROR: ${rs.message || rs.status}`, 'err');
+              syncCheckButtonState();
+            }
+          } catch (e) {}
+        }, 2000);
+      } catch (err) {
+        serverResetting = false;
+        btnReset.disabled = false;
+        setBanner(readyBanner, 'error', `❌ Gagal menghubungi server saat reset: ${err.message || err}`);
+        addLog(`ERROR Reset: ${err.message || err}`, 'err');
+        syncCheckButtonState();
+      }
+    }
+
+    btnCheckCpriPort.addEventListener('click', async () => {
+      const pic = getPicName();
+      if (!pic) {
+        syncCheckButtonState();
+        showToast('error', '⚠️ Isi Nama PIC terlebih dahulu!', 3500);
+        picInput.focus();
+        return;
+      }
+
+      const siteId = siteIdInput.value.trim().toUpperCase();
+      if (!siteId) {
+        siteIdInput.focus();
+        return;
+      }
+
+      if (serverResetting || resetPollTimer) {
+        showToast('refreshing', '🔄 Tunggu hingga tab PC selesai refresh dan status READY muncul.', 3500);
+        return;
+      }
+
+      if (serverBusyByOther) {
+        const msg = `⚠️ Server sedang dipakai oleh ${serverActivePic || 'TEAM LAIN'} (${serverActiveCmd || 'MML'}). Tunggu hingga selesai.`;
+        setBanner(busyBanner, 'busy', msg);
+        showToast('busy', msg, 4000);
+        return;
+      }
+
+      stopPolling();
+      lastReadyNotifiedId = '';
+      setBanner(readyBanner, '', '');
+      resultCard.className = 'result-card';
+      resultList.innerHTML = '';
+      resultList.style.display = 'none';
+      resultDetail.textContent = '';
+      resultDetail.style.display = 'none';
+      btnCopyResult.style.display = 'none';
+      lastCopyText = '';
+      logBody.innerHTML = '';
+
+      const mmlCommand = buildMmlCommand();
+      const reqId = 'DSPCPRIPORT-' + Date.now() + '-' + Math.floor(Math.random() * 900 + 100);
+      activeReqId = reqId;
+      syncCheckButtonState();
+      addLog(`Memulai ${mmlCommand} di ${siteId} (${reqId}) • PIC: ${pic}`);
+
+      if (hasLocalTampermonkeyBridge()) {
+        setBadge(stStep1, 'ok', '● Terhubung');
+        setBadge(stStep2, 'wait', '● Menghubungi...');
+        setBadge(stStep3, 'wait', '● Menunggu');
+
+        const payload = {
+          requestId: reqId,
+          siteId,
+          pic,
+          checkType: 'DSPCPRIPORT',
+          commandType: 'DSP CPRIPORT',
+          mmlCommand,
+          cn: cnInput.value.trim(),
+          srn: srnInput.value.trim(),
+          sn: snInput.value.trim(),
+          pt: 'ALL',
+          optn: optnInput.value.trim()
+        };
+        document.documentElement.dataset.tmVoltRequest = JSON.stringify(payload);
+        window.dispatchEvent(new CustomEvent('TM_CEK_VOLT_RECT', { detail: payload }));
+        return;
+      }
+
+      try {
+        await runViaGasQueue(siteId, reqId, pic, mmlCommand);
+      } catch (err) {
+        showFinalResult({
+          ok: false,
+          siteId,
+          message: err.message || String(err)
+        });
+      }
+    });
+
+    btnReset.addEventListener('click', () => {
+      runResetAndWaitReady();
+    });
+
+    function goBackToHandling() {
+      if (window.history.length > 1) {
+        window.history.back();
+        return;
+      }
+      if (window.opener && !window.opener.closed) {
+        window.close();
+        return;
+      }
+      window.location.href = HANDLING_FALLBACK_URL;
+    }
+  </script>
+</body>
+</html>
