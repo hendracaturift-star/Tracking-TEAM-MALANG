@@ -696,7 +696,7 @@
 
     <div class="mml-preview-box">
       <div class="mml-preview-label">Preview Perintah MML</div>
-      <div id="mmlPreviewText" class="mml-preview-text">DSP SFP:;</div>
+      <div id="mmlPreviewText" class="mml-preview-text">DSP SFP:QRYINFOTYPE=MODULE,PT=ALL;</div>
     </div>
 
     <!-- Default semua kolom KOSONG -->
@@ -711,11 +711,11 @@
       </div>
       <div class="param-item">
         <label for="snInput">Slot No.</label>
-        <input id="snInput" class="param-input" type="number" min="0" placeholder="mis: 7" />
+        <input id="snInput" class="param-input" type="number" min="0" placeholder="mis: 3" />
       </div>
       <div class="param-item">
-        <label for="pnInput">Port No.</label>
-        <input id="pnInput" class="param-input" type="number" min="0" placeholder="mis: 0 (Opsional)" />
+        <label for="pnInput">Port No. (Module ID)</label>
+        <input id="pnInput" class="param-input" type="number" min="0" placeholder="mis: 3 (Opsional)" />
       </div>
     </div>
 
@@ -806,15 +806,16 @@
       const cn = cnInput.value.trim();
       const srn = srnInput.value.trim();
       const sn = snInput.value.trim();
-      const pn = pnInput.value.trim();
+      const moduleId = pnInput.value.trim();
 
-      const params = [];
+      const params = ['QRYINFOTYPE=MODULE'];
       if (cn !== '') params.push(`CN=${cn}`);
       if (srn !== '') params.push(`SRN=${srn}`);
       if (sn !== '') params.push(`SN=${sn}`);
-      if (pn !== '') params.push(`PN=${pn}`);
+      params.push('PT=ALL');
+      if (moduleId !== '') params.push(`MODULEID=${moduleId}`);
 
-      return params.length > 0 ? `DSP SFP:${params.join(',')};` : 'DSP SFP:;';
+      return `DSP SFP:${params.join(',')};`;
     }
 
     function updateMmlPreview() {
@@ -1528,10 +1529,13 @@
         checkType: 'DSPSFP',
         commandType: 'DSP SFP',
         mmlCommand,
+        qryInfoType: 'MODULE',
         cn: cnInput.value.trim(),
         srn: srnInput.value.trim(),
         sn: snInput.value.trim(),
-        pn: pnInput.value.trim()
+        pt: 'ALL',
+        pn: pnInput.value.trim(),
+        moduleId: pnInput.value.trim()
       });
       const json = await fetchJsonNoCache(enqueueUrl, 10000);
 
@@ -1812,10 +1816,13 @@
           checkType: 'DSPSFP',
           commandType: 'DSP SFP',
           mmlCommand,
+          qryInfoType: 'MODULE',
           cn: cnInput.value.trim(),
           srn: srnInput.value.trim(),
           sn: snInput.value.trim(),
-          pn: pnInput.value.trim()
+          pt: 'ALL',
+          pn: pnInput.value.trim(),
+          moduleId: pnInput.value.trim()
         };
         document.documentElement.dataset.tmVoltRequest = JSON.stringify(payload);
         window.dispatchEvent(new CustomEvent('TM_CEK_VOLT_RECT', { detail: payload }));
