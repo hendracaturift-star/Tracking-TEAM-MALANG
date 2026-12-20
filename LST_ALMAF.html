@@ -6,7 +6,7 @@
   <title>LST ALMAF • Telkomsel NOP Malang</title>
   <link rel="preload" as="image" href="./bg.jpg" />
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+- { box-sizing: border-box; margin: 0; padding: 0; }
 
     html, body {
       min-height: 100%;
@@ -560,10 +560,14 @@
     }
 
     .log-box {
+      display: none;
       background: rgba(3, 8, 20, 0.64);
       border: 1px solid rgba(148, 163, 184, 0.22);
       border-radius: 12px;
       padding: 10px 12px;
+    }
+    .log-box.admin-visible {
+      display: block;
     }
     .log-head {
       display: flex;
@@ -580,6 +584,49 @@
       font-size: 11px;
       line-height: 1.45;
       color: #bae6fd;
+    }
+
+    /* Card Loading Bar pengganti Log Diagnostik di HP Team */
+    .server-progress-card {
+      background: rgba(3, 8, 20, 0.64);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .server-progress-card.hidden {
+      display: none;
+    }
+    .server-progress-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #e0f2fe;
+      letter-spacing: 0.3px;
+      margin-bottom: 8px;
+      text-align: left;
+    }
+    .server-progress-track {
+      width: 100%;
+      height: 12px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .server-progress-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0284c7 0%, #38bdf8 100%);
+      transition: width 0.35s ease, background 0.25s ease;
+    }
+    .server-progress-fill.is-busy {
+      background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%);
+    }
+    .server-progress-fill.is-done {
+      background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
+    }
+    .server-progress-fill.is-error {
+      background: linear-gradient(90deg, #ef4444 0%, #f87171 100%);
     }
   </style>
 </head>
@@ -665,12 +712,19 @@
       <div id="resultDetail" class="result-detail"></div>
     </div>
 
-    <div class="log-box">
+    <div id="logBox" class="log-box">
       <div class="log-head">
         <span>LOG DIAGNOSTIK</span>
         <span id="hostLabel"></span>
       </div>
       <div id="logBody" class="log-body"></div>
+    </div>
+
+    <div id="serverProgressCard" class="server-progress-card" role="status" aria-live="polite">
+      <div id="serverWorkingText" class="server-progress-label">Server Working - 0%</div>
+      <div class="server-progress-track">
+        <div id="serverProgressFill" class="server-progress-fill"></div>
+      </div>
     </div>
   </div>
 
@@ -692,13 +746,32 @@
     const resultHeader = document.getElementById('resultHeader');
     const resultList = document.getElementById('resultList');
     const resultDetail = document.getElementById('resultDetail');
+    const logBox = document.getElementById('logBox');
     const logBody = document.getElementById('logBody');
+    const serverProgressCard = document.getElementById('serverProgressCard');
+    const serverWorkingText = document.getElementById('serverWorkingText');
+    const serverProgressFill = document.getElementById('serverProgressFill');
     const stStep1 = document.getElementById('stStep1');
     const stStep2 = document.getElementById('stStep2');
     const stStep3 = document.getElementById('stStep3');
     const modeBadge = document.getElementById('connectionModeBadge');
 
     document.getElementById('hostLabel').textContent = location.hostname || 'local';
+
+    // Default = mode HP Team (LOG DIAGNOSTIK disembunyikan, diganti Loading Bar).
+    // Tambahkan ?view=admin di akhir URL jika ingin tetap melihat LOG DIAGNOSTIK.
+    const IS_ADMIN_LOG_VIEW = new URLSearchParams(window.location.search).get('view') === 'admin';
+
+    function applyLogOrProgressView() {
+      if (IS_ADMIN_LOG_VIEW) {
+        logBox.classList.add('admin-visible');
+        serverProgressCard.classList.add('hidden');
+      } else {
+        logBox.classList.remove('admin-visible');
+        serverProgressCard.classList.remove('hidden');
+      }
+    }
+    applyLogOrProgressView();
 
     const savedPic = (localStorage.getItem('volt_pic_name') || '').trim();
     if (savedPic) picInput.value = savedPic;
@@ -712,11 +785,77 @@
     let pollTimer = null;
     let resetPollTimer = null;
     let toastTimer = null;
+    let progressTimer = null;
+    let currentProgress = 0;
+    let progressMode = 'idle';
     let serverBusyByOther = false;
     let serverActivePic = '';
     let serverActiveSite = '';
     let serverActiveCmd = '';
     let serverResetting = false;
+
+    function setServerProgress(percent, mode = 'idle') {
+      const safePct = Math.max(0, Math.min(100, Math.round(percent)));
+      currentProgress = safePct;
+      if (serverWorkingText) {
+        serverWorkingText.textContent = `Server Working - ${safePct}%`;
+      }
+      if (serverProgressFill) {
+        serverProgressFill.style.width = `${safePct}%`;
+        serverProgressFill.classList.remove('is-busy', 'is-done', 'is-error');
+        if (mode === 'busy') serverProgressFill.classList.add('is-busy');
+        else if (mode === 'done') serverProgressFill.classList.add('is-done');
+        else if (mode === 'error') serverProgressFill.classList.add('is-error');
+      }
+    }
+
+    function stopServerWorkingProgress() {
+      if (progressTimer) {
+        clearInterval(progressTimer);
+        progressTimer = null;
+      }
+    }
+
+    function startServerWorkingProgress(startPct = 8, maxPct = 92, mode = 'working', intervalMs = 650) {
+      stopServerWorkingProgress();
+      progressMode = mode;
+      setServerProgress(startPct, mode);
+
+      progressTimer = setInterval(() => {
+        if (currentProgress >= maxPct) return;
+        const remaining = maxPct - currentProgress;
+        const step = currentProgress < 45 ? 6 : (currentProgress < 75 ? 3 : 1);
+        setServerProgress(currentProgress + Math.min(step, remaining), mode);
+      }, intervalMs);
+    }
+
+    function ensureMinProgress(minPct, mode = 'working') {
+      progressMode = mode;
+      if (minPct > currentProgress) {
+        setServerProgress(minPct, mode);
+      } else {
+        setServerProgress(currentProgress, mode);
+      }
+    }
+
+    function bumpServerProgress(delta = 5, maxPct = 92, mode = 'working') {
+      progressMode = mode;
+      if (currentProgress < maxPct) {
+        setServerProgress(Math.min(maxPct, currentProgress + delta), mode);
+      }
+    }
+
+    function finishServerWorkingProgress() {
+      stopServerWorkingProgress();
+      progressMode = 'done';
+      setServerProgress(100, 'done');
+    }
+
+    function failServerWorkingProgress() {
+      stopServerWorkingProgress();
+      progressMode = 'error';
+      setServerProgress(currentProgress, 'error');
+    }
 
     const ALMAF_FIELD_DEFS = [
       { key: 'alarmName', label: 'Alarm name', regex: /^alarm\s*name$/i },
@@ -1104,6 +1243,9 @@
     function applyServerStatus(json) {
       if (!json || !json.ok) {
         setBadge(stStep2, 'err', '● Gagal Cek GAS');
+        if (!activeReqId && !resetPollTimer && currentProgress > 0 && progressMode !== 'done') {
+          failServerWorkingProgress();
+        }
         return false;
       }
 
@@ -1116,6 +1258,9 @@
         lastBusyNotifKey = '';
         setBadge(stStep2, 'err', '● Offline (PC Mati)');
         setBanner(busyBanner, '', '');
+        if (!activeReqId && !resetPollTimer) {
+          failServerWorkingProgress();
+        }
         syncCheckButtonState();
         return false;
       }
@@ -1128,6 +1273,9 @@
         setBanner(busyBanner, '', '');
         const resetMsg = `🔄 Tab PC server sedang di-refresh oleh ${json.resetPic || 'team lain'}. Tunggu notifikasi READY...`;
         if (!resetPollTimer) {
+          if (progressMode !== 'busy' || !progressTimer) {
+            startServerWorkingProgress(15, 92, 'busy', 750);
+          }
           setBanner(readyBanner, 'refreshing', resetMsg);
           if (json.resetId && json.resetId !== lastResetToastId) {
             lastResetToastId = json.resetId;
@@ -1151,6 +1299,13 @@
         setBadge(stStep2, 'busy', `● Dipakai: ${serverActivePic}`);
         setBanner(readyBanner, '', '');
         setBanner(busyBanner, 'busy', notifMsg);
+
+        const elapsedPct = Math.min(88, Math.max(12, Math.round(sec * 2.2)));
+        if (progressMode !== 'busy' || !progressTimer) {
+          startServerWorkingProgress(elapsedPct, 92, 'busy', 750);
+        } else if (elapsedPct > currentProgress) {
+          ensureMinProgress(elapsedPct, 'busy');
+        }
 
         const busyKey = `${serverActivePic}|${serverActiveSite}|${serverActiveCmd}`;
         if (busyKey !== lastBusyNotifKey) {
@@ -1186,6 +1341,14 @@
         if (wasBusy && !activeReqId) {
           showToast('ready', '✅ Server sudah kosong dan siap dipakai!', 3500);
           addLog('Server kembali kosong & siap digunakan.', 'ok');
+        }
+      }
+
+      if (!activeReqId && !resetPollTimer) {
+        if (wasBusy || progressMode === 'busy') {
+          finishServerWorkingProgress();
+        } else if (progressMode === 'idle') {
+          setServerProgress(0, 'idle');
         }
       }
 
@@ -1263,6 +1426,9 @@
 
         setBadge(stStep2, 'ok', '● Online (PC Siap)');
         if (isOnlyStart) {
+          stopServerWorkingProgress();
+          progressMode = 'warn';
+          setServerProgress(currentProgress, 'busy');
           setBadge(stStep3, 'wait', '● Baru Status Start');
           resultCard.className = 'result-card warn';
           resultHeader.style.color = '#fcd34d';
@@ -1273,6 +1439,7 @@
           addLog(`PERINGATAN: Output ${data.siteId} berhenti di Status = Start.`, 'warn');
           lastCopyText = `LST ALMAF ${data.siteId}\n${buildMmlCommand()}\n\n${outText}`;
         } else if (entries.length > 0) {
+          finishServerWorkingProgress();
           renderAlmafEntries(entries);
           setBadge(stStep3, 'err', `● ${entries.length} Alarm Aktif`);
           resultCard.className = 'result-card error';
@@ -1287,6 +1454,7 @@
           const formattedBlocks = entries.map(formatEntryCopyText).join('\n\n------------------------\n\n');
           lastCopyText = `LST ALMAF ${data.siteId}\n${buildMmlCommand()}\n\n${formattedBlocks}`;
         } else if (isNoAlarm) {
+          finishServerWorkingProgress();
           setBadge(stStep3, 'ok', '● Clear (0 Alarm)');
           resultCard.className = 'result-card success';
           resultHeader.style.color = '#6ee7b7';
@@ -1298,6 +1466,7 @@
           showToast('ready', `✅ LST ALMAF ${data.siteId}: Tidak ada alarm aktif.`, 3500);
           lastCopyText = `LST ALMAF ${data.siteId}\n${buildMmlCommand()}\n\nCLEAR (0 alarm aktif)\n${outText}`;
         } else {
+          finishServerWorkingProgress();
           setBadge(stStep3, 'ok', '● Sukses');
           resultCard.className = 'result-card success';
           resultHeader.style.color = '#6ee7b7';
@@ -1318,6 +1487,7 @@
         resultList.style.display = 'none';
 
         if (data.offline) {
+          failServerWorkingProgress();
           setBadge(stStep2, 'err', '● Offline (PC Mati)');
           setBadge(stStep3, 'err', '● Dibatalkan');
         } else if (data.busy) {
@@ -1329,9 +1499,12 @@
           serverActivePic = activeName;
           setBanner(busyBanner, 'busy', `⚠️ ${data.message || 'Server sedang dipakai team lain.'}`);
           showToast('busy', `⚠️ ${data.message || `Server sedang dipakai oleh ${activeName}.`}`, 5000);
+          startServerWorkingProgress(Math.max(15, currentProgress), 92, 'busy', 750);
         } else if (data.cancelled) {
+          failServerWorkingProgress();
           setBadge(stStep3, 'wait', '● Dibatalkan');
         } else {
+          failServerWorkingProgress();
           setBadge(stStep3, 'err', '● Gagal MML');
         }
 
@@ -1358,6 +1531,11 @@
       if (data.progress) {
         setBadge(stStep2, 'ok', '● Terhubung');
         setBadge(stStep3, 'wait', '● Berjalan...');
+        if (!progressTimer || progressMode !== 'working') {
+          startServerWorkingProgress(Math.max(15, currentProgress), 92, 'working', 650);
+        } else {
+          bumpServerProgress(8, 92, 'working');
+        }
         addLog(data.message || 'Memproses...');
         return;
       }
@@ -1397,6 +1575,7 @@
       setBanner(busyBanner, '', '');
       setBadge(stStep2, 'ok', '● Online (PC Siap)');
       setBadge(stStep3, 'wait', '● Mengantre...');
+      ensureMinProgress(20, 'working');
       addLog(`⏳ Antrean LST ALMAF diterima (${reqId}). PC segera memproses...`);
 
       let lastProgress = '';
@@ -1422,10 +1601,12 @@
 
           if (pJson.status === 'PROCESSING') {
             setBadge(stStep3, 'wait', '● Eksekusi MML');
+            ensureMinProgress(40, 'working');
           }
 
           if (pJson.progress && pJson.progress !== lastProgress) {
             lastProgress = pJson.progress;
+            bumpServerProgress(6, 92, 'working');
             addLog(`⚙️ ${pJson.progress}`);
           }
 
@@ -1493,6 +1674,7 @@
       setBadge(stStep2, 'wait', '● Mengirim Reset...');
       setBadge(stStep3, 'wait', '● Refreshing...');
       setBanner(readyBanner, 'refreshing', '🔄 Mengirim perintah refresh ke PC server...');
+      startServerWorkingProgress(10, 92, 'working', 700);
       syncCheckButtonState();
       addLog(`🔄 Reset ditekan oleh ${pic}. Meminta PC me-refresh tab MML...`);
 
@@ -1505,6 +1687,7 @@
         if (!json.ok) {
           serverResetting = false;
           btnReset.disabled = false;
+          failServerWorkingProgress();
           setBanner(readyBanner, 'error', `⚠️ ${json.message || 'Gagal mengirim perintah reset.'}`);
           addLog(`ERROR Reset: ${json.message || 'Gagal'}`, 'err');
           syncCheckButtonState();
@@ -1514,6 +1697,7 @@
         if (!('online' in json) || !json.resetId) {
           serverResetting = false;
           btnReset.disabled = false;
+          failServerWorkingProgress();
           setBadge(stStep2, 'ok', '● Online (PC Siap)');
           setBadge(stStep3, 'err', '● GAS Lama');
           setBanner(readyBanner, 'error', '⚠️ Skrip GAS belum di-deploy New version (action=reset belum aktif).');
@@ -1526,6 +1710,7 @@
         if (!json.online || json.status === 'OFFLINE') {
           serverResetting = false;
           btnReset.disabled = false;
+          failServerWorkingProgress();
           setBadge(stStep2, 'err', '● Offline (PC Mati)');
           setBadge(stStep3, 'wait', '● Standby');
           setBanner(readyBanner, 'error', '⚠️ Antrean dibersihkan, tetapi PC iMaster MAE sedang OFFLINE.');
@@ -1547,6 +1732,7 @@
           if (attempts > 48) {
             stopResetPolling();
             serverResetting = false;
+            failServerWorkingProgress();
             setBadge(stStep2, 'err', '● Refresh Timeout');
             setBadge(stStep3, 'wait', '● Standby');
             setBanner(readyBanner, 'error', '⚠️ Timeout menunggu notifikasi READY (> 90 detik). Cek tab MML di PC server.');
@@ -1564,6 +1750,7 @@
 
             if (rs.message && rs.message !== lastMsg && rs.status !== 'READY') {
               lastMsg = rs.message;
+              bumpServerProgress(6, 92, 'working');
               addLog(`ℹ️ ${rs.message}`);
             }
 
@@ -1571,6 +1758,7 @@
               stopResetPolling();
               serverResetting = false;
               lastReadyNotifiedId = rs.resetId || resetId;
+              finishServerWorkingProgress();
               setBadge(stStep2, 'ok', '● Online (READY)');
               setBadge(stStep3, 'ok', '● READY');
               const readyText = `✅ READY! ${rs.message || 'Tab MML di PC server sudah selesai refresh dan siap digunakan.'}`;
@@ -1583,6 +1771,7 @@
             } else if (rs.status === 'TIMEOUT' || rs.status === 'OFFLINE') {
               stopResetPolling();
               serverResetting = false;
+              failServerWorkingProgress();
               setBadge(stStep2, 'err', rs.status === 'OFFLINE' ? '● Offline (PC Mati)' : '● Refresh Timeout');
               setBadge(stStep3, 'wait', '● Standby');
               setBanner(readyBanner, 'error', `⚠️ ${rs.message || 'Tab PC belum merespons refresh.'}`);
@@ -1594,6 +1783,7 @@
       } catch (err) {
         serverResetting = false;
         btnReset.disabled = false;
+        failServerWorkingProgress();
         setBanner(readyBanner, 'error', `❌ Gagal menghubungi server saat reset: ${err.message || err}`);
         addLog(`ERROR Reset: ${err.message || err}`, 'err');
         syncCheckButtonState();
@@ -1642,6 +1832,7 @@
       const mmlCommand = buildMmlCommand();
       const reqId = 'LSTALMAF-' + Date.now() + '-' + Math.floor(Math.random() * 900 + 100);
       activeReqId = reqId;
+      startServerWorkingProgress(8, 92, 'working', 600);
       syncCheckButtonState();
       addLog(`Memulai ${mmlCommand} di ${siteId} (${reqId}) • PIC: ${pic}`);
 
