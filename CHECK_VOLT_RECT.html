@@ -545,6 +545,14 @@
     const ACCOUNT_PIC_KEY = 'app_account_pic_name';
     const ACCOUNT_LOCKED_KEY = 'app_account_pic_locked';
 
+    // Daftar pengecualian: 4 akun ini TIDAK dikunci
+    const UNLOCKED_ACCOUNTS = [
+      'andreana yp',
+      'kurniawan priandono',
+      'gani shiputra',
+      'hendra catur'
+    ];
+
     // Ubah ke true jika halaman ini WAJIB dibuka lewat akun terkunci (blokir ketik manual)
     const REQUIRE_APP_ACCOUNT = false;
 
@@ -586,6 +594,19 @@
     let serverActiveCmd = '';
     let serverResetting = false;
 
+    function isUnlockedAccount(name) {
+      return UNLOCKED_ACCOUNTS.includes(String(name || '').trim().toLowerCase());
+    }
+
+    function clearAccountLockStorage() {
+      for (const store of [localStorage, sessionStorage]) {
+        try {
+          store.removeItem(ACCOUNT_PIC_KEY);
+          store.setItem(ACCOUNT_LOCKED_KEY, '0');
+        } catch (e) {}
+      }
+    }
+
     function resolveAccountPic() {
       let bridgeStateParsed = false;
       let bridgeLocked = false;
@@ -602,6 +623,14 @@
               const bridgePic = String(state.picName || '').trim();
               bridgeLocked = Boolean(state.isLocked || state.isDailyCheckedIn);
               if (bridgePic && bridgeLocked) {
+                if (isUnlockedAccount(bridgePic)) {
+                  clearAccountLockStorage();
+                  return { pic: '', source: '' };
+                }
+                try {
+                  localStorage.setItem(ACCOUNT_PIC_KEY, bridgePic);
+                  localStorage.setItem(ACCOUNT_LOCKED_KEY, '1');
+                } catch (e) {}
                 return { pic: bridgePic, source: 'APK' };
               }
             }
@@ -609,22 +638,27 @@
         }
       } catch (e) {}
 
-      // 2. Parameter URL (?pic=...&locked=1) dari openVoltFromWeb() di index.html
+      // 2. Parameter URL (?pic=...&locked=1/0) dari openVoltFromWeb() di index.html
       try {
         const params = new URLSearchParams(window.location.search);
-        const urlPic = (params.get('pic') || '').trim();
-        const urlLocked = params.get('locked');
-        if (urlPic && urlLocked !== '0') {
-          return { pic: urlPic, source: 'Akun' };
+        if (params.has('pic') || params.has('locked')) {
+          const urlPic = (params.get('pic') || '').trim();
+          const urlLocked = params.get('locked');
+          if (urlPic && urlLocked !== '0' && !isUnlockedAccount(urlPic)) {
+            try {
+              localStorage.setItem(ACCOUNT_PIC_KEY, urlPic);
+              localStorage.setItem(ACCOUNT_LOCKED_KEY, '1');
+            } catch (e) {}
+            return { pic: urlPic, source: 'Akun' };
+          }
+          clearAccountLockStorage();
+          return { pic: '', source: '' };
         }
       } catch (e) {}
 
       // Jika di APK dan status dari AndroidBridge eksplisit belum terkunci, bersihkan sisa cache lama
       if (bridgeStateParsed && !bridgeLocked) {
-        try {
-          localStorage.removeItem(ACCOUNT_PIC_KEY);
-          localStorage.removeItem(ACCOUNT_LOCKED_KEY);
-        } catch (e) {}
+        clearAccountLockStorage();
         return { pic: '', source: '' };
       }
 
@@ -634,6 +668,10 @@
           const savedPic = (store.getItem(ACCOUNT_PIC_KEY) || '').trim();
           const isLockedFlag = store.getItem(ACCOUNT_LOCKED_KEY) === '1';
           if (savedPic && isLockedFlag) {
+            if (isUnlockedAccount(savedPic)) {
+              clearAccountLockStorage();
+              return { pic: '', source: '' };
+            }
             return { pic: savedPic, source: 'Akun' };
           }
         } catch (e) {}
@@ -761,15 +799,17 @@
     // Terima pembaruan langsung jika APK Android memanggil onNativeStateUpdate
     window.onNativeStateUpdate = function(newState) {
       if (!newState || typeof newState !== 'object') return;
+      if (!('picName' in newState) && !('isLocked' in newState) && !('isDailyCheckedIn' in newState)) {
+        return;
+      }
       const pic = String(newState.picName || '').trim();
       const locked = Boolean(newState.isLocked || newState.isDailyCheckedIn);
       try {
-        if (pic && locked) {
+        if (pic && locked && !isUnlockedAccount(pic)) {
           localStorage.setItem(ACCOUNT_PIC_KEY, pic);
           localStorage.setItem(ACCOUNT_LOCKED_KEY, '1');
         } else {
-          localStorage.removeItem(ACCOUNT_PIC_KEY);
-          localStorage.removeItem(ACCOUNT_LOCKED_KEY);
+          clearAccountLockStorage();
         }
       } catch (e) {}
       applyPicLockState();
