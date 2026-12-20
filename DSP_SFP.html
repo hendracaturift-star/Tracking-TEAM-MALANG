@@ -794,13 +794,21 @@
       { key: 'installedStatus', label: 'Installed status', regex: /^installed\s*status$/i, unit: '' },
       { key: 'txMode', label: 'Transmission Mode', regex: /^transmission\s*mode$/i, unit: '' },
       { key: 'wavelength', label: 'Wavelength(0.01nm)', regex: /^wavelength(?:\s*\(([^)]*)\))?$/i, unit: 'nm' },
-      { key: 'txPower', label: 'TX optical power(0.01dBm)', regex: /^tx\s*optical\s*power(?:\s*\(([^)]*)\))?$/i, unit: 'dBm' },
-      { key: 'rxPower', label: 'RX optical power(0.01dBm)', regex: /^rx\s*optical\s*power(?:\s*\(([^)]*)\))?$/i, unit: 'dBm' },
-      { key: 'rxUpper', label: 'Receive Power Upper Threshold(0.01dBm)', regex: /^receive\s*power\s*upper\s*threshold(?:\s*\(([^)]*)\))?$/i, unit: 'dBm' },
-      { key: 'rxLower', label: 'Receive Power Lower Threshold(0.01dBm)', regex: /^receive\s*power\s*lower\s*threshold(?:\s*\(([^)]*)\))?$/i, unit: 'dBm' },
-      { key: 'txUpper', label: 'Transmit Power Upper Threshold(0.01dBm)', regex: /^transmit\s*power\s*upper\s*threshold(?:\s*\(([^)]*)\))?$/i, unit: 'dBm' },
-      { key: 'txLower', label: 'Transmit Power Lower Threshold(0.01dBm)', regex: /^transmit\s*power\s*lower\s*threshold(?:\s*\(([^)]*)\))?$/i, unit: 'dBm' }
+      { key: 'txPower', label: 'TX optical power(0.01dBm)', regex: /^tx\s*optical\s*power(?:\s*\(([^)]*)\))?$/i, unit: 'dBm', isPower: true },
+      { key: 'rxPower', label: 'RX optical power(0.01dBm)', regex: /^rx\s*optical\s*power(?:\s*\(([^)]*)\))?$/i, unit: 'dBm', isPower: true },
+      { key: 'rxUpper', label: 'Receive Power Upper Threshold(0.01dBm)', regex: /^receive\s*power\s*upper\s*threshold(?:\s*\(([^)]*)\))?$/i, unit: 'dBm', isPower: true },
+      { key: 'rxLower', label: 'Receive Power Lower Threshold(0.01dBm)', regex: /^receive\s*power\s*lower\s*threshold(?:\s*\(([^)]*)\))?$/i, unit: 'dBm', isPower: true },
+      { key: 'txUpper', label: 'Transmit Power Upper Threshold(0.01dBm)', regex: /^transmit\s*power\s*upper\s*threshold(?:\s*\(([^)]*)\))?$/i, unit: 'dBm', isPower: true },
+      { key: 'txLower', label: 'Transmit Power Lower Threshold(0.01dBm)', regex: /^transmit\s*power\s*lower\s*threshold(?:\s*\(([^)]*)\))?$/i, unit: 'dBm', isPower: true }
     ];
+
+    function getFieldPriority(def, unitText) {
+      if (!def.isPower) return 1;
+      const u = String(unitText || '').trim();
+      if (/0\.01\s*dBm/i.test(u)) return 2;
+      if (/dBm/i.test(u)) return 1;
+      return 0;
+    }
 
     function buildMmlCommand() {
       const cn = cnInput.value.trim();
@@ -970,7 +978,7 @@
       if (raw === undefined || raw === null) return null;
       const s = String(raw).trim();
       if (!s || /^(null|n\/a|na|--|-|invalid|unknown)$/i.test(s)) return null;
-      const cleaned = s.replace(/,/g, '.').replace(/\s*(dBm|nm)\s*$/i, '').trim();
+      const cleaned = s.replace(/,/g, '.').replace(/\s*(dBm|nm|uW|mW)\s*$/i, '').trim();
       if (!/^-?\d+(\.\d+)?$/.test(cleaned)) return null;
       const num = Number(cleaned);
       return Number.isFinite(num) ? num : null;
@@ -981,11 +989,22 @@
       if (!def.unit || val === '-') return val;
       const num = parseNumericValue(val);
       if (num === null) return val;
-      const isScaled001 = unitHeader ? /0\.01/i.test(unitHeader) : true;
-      if (isScaled001) {
-        return `${(num / 100).toFixed(2)} ${def.unit} (${val})`;
+      if (unitHeader) {
+        if (/0\.01\s*dBm/i.test(unitHeader)) {
+          return `${(num / 100).toFixed(2)} dBm (${val})`;
+        }
+        if (/0\.01\s*nm/i.test(unitHeader)) {
+          return `${(num / 100).toFixed(2)} nm (${val})`;
+        }
+        if (/0\.1\s*uW/i.test(unitHeader)) {
+          return `${(num / 10).toFixed(1)} uW (${val})`;
+        }
+        if (/0\.01/i.test(unitHeader)) {
+          return `${(num / 100).toFixed(2)} ${def.unit} (${val})`;
+        }
+        return `${val} ${unitHeader}`;
       }
-      return `${val} ${def.unit}`;
+      return `${(num / 100).toFixed(2)} ${def.unit} (${val})`;
     }
 
     function evaluateSfpThreshold(item) {
@@ -1050,13 +1069,33 @@
           const headers = splitTableLine(rawLine);
           colMap = {};
           unitHeaders = {};
+          const bestKeyPrio = {};
+          const bestKeyIdx = {};
           headers.forEach((h, idx) => {
             const cleanH = h.trim();
-            const matchedDef = SFP_FIELD_DEFS.find((def) => def.regex.test(cleanH));
-            if (matchedDef) {
+            let matchedDef = null;
+            let matchedArr = null;
+            for (const def of SFP_FIELD_DEFS) {
+              const m = cleanH.match(def.regex);
+              if (m) {
+                matchedDef = def;
+                matchedArr = m;
+                break;
+              }
+            }
+            if (!matchedDef) return;
+            const unitText = matchedArr && matchedArr[1] ? matchedArr[1].trim() : '';
+            const prio = getFieldPriority(matchedDef, unitText);
+            const prevPrio = bestKeyPrio[matchedDef.key] !== undefined ? bestKeyPrio[matchedDef.key] : -1;
+            if (prio > prevPrio) {
+              if (bestKeyIdx[matchedDef.key] !== undefined) {
+                delete colMap[bestKeyIdx[matchedDef.key]];
+              }
+              bestKeyPrio[matchedDef.key] = prio;
+              bestKeyIdx[matchedDef.key] = idx;
               colMap[idx] = matchedDef.key;
-              const unitMatch = cleanH.match(/\(([^)]*)\)/);
-              if (unitMatch) unitHeaders[matchedDef.key] = unitMatch[1];
+              if (unitText) unitHeaders[matchedDef.key] = unitText;
+              else delete unitHeaders[matchedDef.key];
             }
           });
           continue;
@@ -1086,6 +1125,7 @@
     function parseVerticalSfpEntries(lines) {
       const entries = [];
       let current = null;
+      let currentPrio = {};
       let unitHeaders = {};
 
       function commitCurrent() {
@@ -1093,9 +1133,11 @@
         const count = Object.keys(current).length;
         if (count >= 2) {
           current.__units = unitHeaders;
+          current.__prio = currentPrio;
           entries.push(current);
         }
         current = null;
+        currentPrio = {};
         unitHeaders = {};
       }
 
@@ -1114,26 +1156,94 @@
         const keyText = line.slice(0, eqIdx).trim();
         const valText = line.slice(eqIdx + 1).trim();
 
-        const matchedDef = SFP_FIELD_DEFS.find((def) => def.regex.test(keyText));
+        let matchedDef = null;
+        let matchedArr = null;
+        for (const def of SFP_FIELD_DEFS) {
+          const m = keyText.match(def.regex);
+          if (m) {
+            matchedDef = def;
+            matchedArr = m;
+            break;
+          }
+        }
         if (!matchedDef) continue;
+
+        const unitText = matchedArr && matchedArr[1] ? matchedArr[1].trim() : '';
+        const prio = getFieldPriority(matchedDef, unitText);
 
         if (matchedDef.key === 'cn' && current && current.cn !== undefined) {
           commitCurrent();
         }
-        if (!current) current = {};
+        if (!current) {
+          current = {};
+          currentPrio = {};
+          unitHeaders = {};
+        }
+
+        if (matchedDef.isPower) {
+          const hasExisting = current[matchedDef.key] !== undefined;
+          const existingPrio = hasExisting && currentPrio[matchedDef.key] !== undefined ? currentPrio[matchedDef.key] : -1;
+
+          if (!hasExisting || prio > existingPrio) {
+            // Belum ada nilai, atau satuan lebih akurat (0.01dBm menggantikan 0.1uW)
+            current[matchedDef.key] = valText;
+            currentPrio[matchedDef.key] = prio;
+            if (unitText) unitHeaders[matchedDef.key] = unitText;
+            else delete unitHeaders[matchedDef.key];
+          } else if (prio < existingPrio) {
+            // Abaikan satuan cadangan (mis. 0.1uW) jika 0.01dBm sudah ada
+            continue;
+          } else if (prio >= 1) {
+            // Duplikat satuan dBm yang sama tanpa Cabinet No. baru -> anggap blok SFP baru
+            commitCurrent();
+            current = { [matchedDef.key]: valText };
+            currentPrio = { [matchedDef.key]: prio };
+            unitHeaders = unitText ? { [matchedDef.key]: unitText } : {};
+          }
+          continue;
+        }
+
         if (current[matchedDef.key] !== undefined && matchedDef.key !== 'cn') {
           commitCurrent();
           current = {};
+          currentPrio = {};
+          unitHeaders = {};
         }
 
         current[matchedDef.key] = valText;
-        const unitMatch = keyText.match(/\(([^)]*)\)/);
-        if (unitMatch) {
-          unitHeaders[matchedDef.key] = unitMatch[1];
+        currentPrio[matchedDef.key] = prio;
+        if (unitText) {
+          unitHeaders[matchedDef.key] = unitText;
         }
       }
       commitCurrent();
-      return entries;
+
+      // Pengaman tambahan: gabungkan blok lanjutan tanpa identitas ke kartu sebelumnya
+      const identityKeys = ['cn', 'srn', 'sn', 'pn', 'portType', 'installedStatus', 'txMode', 'wavelength'];
+      const merged = [];
+      entries.forEach((entry) => {
+        const hasIdentity = identityKeys.some((k) => entry[k] !== undefined && String(entry[k]).trim() !== '');
+        if (!hasIdentity && merged.length > 0) {
+          const prev = merged[merged.length - 1];
+          prev.__units = prev.__units || {};
+          prev.__prio = prev.__prio || {};
+          Object.keys(entry).forEach((k) => {
+            if (k === '__units' || k === '__prio') return;
+            const incomingPrio = entry.__prio && entry.__prio[k] !== undefined ? entry.__prio[k] : 0;
+            const prevPrio = prev.__prio[k] !== undefined ? prev.__prio[k] : -1;
+            if (incomingPrio >= prevPrio) {
+              prev[k] = entry[k];
+              prev.__prio[k] = incomingPrio;
+              if (entry.__units && entry.__units[k]) prev.__units[k] = entry.__units[k];
+            }
+          });
+        } else {
+          merged.push(entry);
+        }
+      });
+
+      merged.forEach((e) => { delete e.__prio; });
+      return merged;
     }
 
     /* Parser hasil DSP SFP (mendukung format tabel maupun vertikal Key = Value) */
