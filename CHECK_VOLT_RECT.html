@@ -290,6 +290,14 @@
       border-color: #38bdf8;
       box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
     }
+    .pic-input.is-locked,
+    .pic-input[readonly] {
+      background: rgba(6, 78, 59, 0.28);
+      border-color: rgba(52, 211, 153, 0.55);
+      color: #a7f3d0;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
     .pic-hint {
       font-size: 11px;
       color: #fcd34d;
@@ -533,6 +541,18 @@
     const GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxHFkxWC9pu8Vpt4aePQ-iJhy3WFQG2qFNmX5eW_Okz_TIODrrPLryubExZzfQKTTJuUQ/exec';
     const HANDLING_FALLBACK_URL = './index.html';
 
+    // Daftar key akun login dari index.html (sesuaikan jika nama key di aplikasi utama berbeda)
+    const ACCOUNT_STORAGE_KEYS = [
+      'account_pic_name',
+      'logged_in_pic',
+      'current_pic',
+      'user_pic',
+      'nama_pic'
+    ];
+
+    // Ubah ke true jika halaman ini WAJIB dibuka dari akun login (tidak boleh ketik manual)
+    const REQUIRE_APP_ACCOUNT = false;
+
     const picInput = document.getElementById('picInput');
     const picHint = document.getElementById('picHint');
     const siteIdInput = document.getElementById('siteIdInput');
@@ -554,10 +574,7 @@
 
     document.getElementById('hostLabel').textContent = location.hostname || 'local';
 
-    // Berbagi kunci localStorage dengan halaman Cek VSWR agar nama PIC otomatis sinkron
-    const savedPic = (localStorage.getItem('volt_pic_name') || '').trim();
-    if (savedPic) picInput.value = savedPic;
-
+    let lockedAccountPic = '';
     let activeReqId = '';
     let activeResetId = '';
     let lastReadyNotifiedId = '';
@@ -573,13 +590,105 @@
     let serverActiveCmd = '';
     let serverResetting = false;
 
+    function resolveAccountPic() {
+      // 1. Cek parameter URL (?pic=... atau ?user=...)
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const urlPic = (params.get('pic') || params.get('user') || '').trim();
+        if (urlPic) return urlPic;
+      } catch (e) {}
+
+      // 2. Cek bridge APK Android / WebView (opsional)
+      try {
+        if (window.Android && typeof window.Android.getPicName === 'function') {
+          const nativePic = String(window.Android.getPicName() || '').trim();
+          if (nativePic) return nativePic;
+        }
+        if (window.AppInventor && typeof window.AppInventor.getWebViewString === 'function') {
+          const aiPic = String(window.AppInventor.getWebViewString() || '').trim();
+          if (aiPic) return aiPic;
+        }
+      } catch (e) {}
+
+      // 3. Cek localStorage & sessionStorage dari halaman login aplikasi utama
+      for (const store of [localStorage, sessionStorage]) {
+        try {
+          for (const key of ACCOUNT_STORAGE_KEYS) {
+            const val = (store.getItem(key) || '').trim();
+            if (val) return val;
+          }
+        } catch (e) {}
+      }
+
+      // 4. Cek jika profil user disimpan dalam format JSON string
+      for (const store of [localStorage, sessionStorage]) {
+        try {
+          const rawUser = store.getItem('current_user') || store.getItem('user');
+          if (rawUser) {
+            const obj = JSON.parse(rawUser);
+            if (obj && typeof obj === 'object') {
+              const jsonPic = String(obj.pic || obj.nama || obj.name || '').trim();
+              if (jsonPic) return jsonPic;
+            }
+          }
+        } catch (e) {}
+      }
+
+      return '';
+    }
+
+    function applyPicLockState() {
+      const prevLockedPic = lockedAccountPic;
+      lockedAccountPic = resolveAccountPic();
+
+      if (lockedAccountPic) {
+        picInput.value = lockedAccountPic;
+        picInput.readOnly = true;
+        picInput.classList.add('is-locked');
+        picInput.setAttribute('aria-readonly', 'true');
+        // Sinkronkan juga ke key Cek VSWR agar ikut sama
+        localStorage.setItem('volt_pic_name', lockedAccountPic);
+        return;
+      }
+
+      // Jika sebelumnya terkunci lalu akun logout, bersihkan nilai lama
+      if (prevLockedPic) {
+        picInput.value = '';
+        localStorage.removeItem('volt_pic_name');
+      }
+
+      if (REQUIRE_APP_ACCOUNT) {
+        picInput.value = '';
+        picInput.readOnly = true;
+        picInput.classList.add('is-locked');
+        picInput.setAttribute('aria-readonly', 'true');
+        picInput.placeholder = 'Login dari aplikasi utama dulu';
+      } else {
+        picInput.readOnly = false;
+        picInput.classList.remove('is-locked');
+        picInput.removeAttribute('aria-readonly');
+        picInput.placeholder = 'Wajib isi nama PIC (mis: Catur)';
+        const savedPic = (localStorage.getItem('volt_pic_name') || '').trim();
+        if (savedPic) picInput.value = savedPic;
+      }
+    }
+
     function getPicName() {
+      // Jika sudah terkunci dari akun, selalu kirim nama akun (abaikan perubahan DOM)
+      if (lockedAccountPic) return lockedAccountPic;
+      if (REQUIRE_APP_ACCOUNT) return '';
       return (picInput.value || '').trim();
     }
 
     function updatePicHint() {
       const pic = getPicName();
-      if (pic) {
+      if (lockedAccountPic) {
+        picHint.textContent = `🔒 Terkunci sesuai akun: ${pic}`;
+        picHint.className = 'pic-hint ok';
+      } else if (REQUIRE_APP_ACCOUNT) {
+        picHint.textContent = 'Akun PIC tidak terdeteksi. Buka halaman ini dari aplikasi utama.';
+        picHint.className = 'pic-hint';
+      } else if (pic) {
         picHint.textContent = `Aktif sebagai: ${pic}`;
         picHint.className = 'pic-hint ok';
       } else {
@@ -607,20 +716,49 @@
       }
       if (!getPicName()) {
         btnCheckVolt.disabled = true;
-        btnCheckVolt.textContent = 'ISI NAMA PIC DULU';
+        btnCheckVolt.textContent = REQUIRE_APP_ACCOUNT ? 'LOGIN AKUN DULU' : 'ISI NAMA PIC DULU';
         return;
       }
       btnCheckVolt.disabled = false;
       btnCheckVolt.textContent = '⚡ CEK VOLT SEKARANG';
     }
 
+    applyPicLockState();
+
     picInput.addEventListener('input', () => {
+      if (lockedAccountPic) {
+        picInput.value = lockedAccountPic;
+        return;
+      }
+      if (REQUIRE_APP_ACCOUNT) {
+        picInput.value = '';
+        return;
+      }
       const val = getPicName();
       if (val) {
         localStorage.setItem('volt_pic_name', val);
       } else {
         localStorage.removeItem('volt_pic_name');
       }
+      syncCheckButtonState();
+    });
+
+    // Sinkron otomatis jika akun berubah dari tab lain
+    window.addEventListener('storage', (e) => {
+      if (
+        e.key === null ||
+        ACCOUNT_STORAGE_KEYS.includes(e.key) ||
+        e.key === 'current_user' ||
+        e.key === 'user'
+      ) {
+        applyPicLockState();
+        syncCheckButtonState();
+      }
+    });
+
+    // Pastikan status kunci tetap sinkron saat kembali dari riwayat browser / WebView
+    window.addEventListener('pageshow', () => {
+      applyPicLockState();
       syncCheckButtonState();
     });
 
@@ -1200,8 +1338,8 @@
       const pic = getPicName();
       if (!pic) {
         syncCheckButtonState();
-        showToast('error', '⚠️ Isi Nama PIC terlebih dahulu!', 3500);
-        picInput.focus();
+        showToast('error', REQUIRE_APP_ACCOUNT ? '⚠️ Login akun terlebih dahulu!' : '⚠️ Isi Nama PIC terlebih dahulu!', 3500);
+        if (!picInput.readOnly) picInput.focus();
         return;
       }
 
