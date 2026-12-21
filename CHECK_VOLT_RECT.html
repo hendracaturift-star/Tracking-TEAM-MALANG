@@ -366,6 +366,36 @@
       cursor: not-allowed;
     }
 
+    /* Preview Perintah MML (hanya tampil untuk 4 akun prioritas) */
+    .mml-preview-box {
+      display: none;
+      background: #0066ff;
+      border: 1px solid #38bdf8;
+      border-radius: 10px;
+      padding: 9px 12px;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 14px rgba(0, 102, 255, 0.35);
+    }
+    .mml-preview-box.is-visible {
+      display: block;
+    }
+    .mml-preview-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: #dbeafe;
+      letter-spacing: 0.5px;
+      margin-bottom: 3px;
+      text-transform: uppercase;
+    }
+    .mml-preview-text {
+      font-family: Consolas, 'SFMono-Regular', Menlo, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      color: #ffffff;
+      word-break: break-all;
+      line-height: 1.4;
+    }
+
     .result-card {
       display: none;
       border-radius: 12px;
@@ -546,7 +576,7 @@
         <span id="stStep2" class="badge wait">● Mengecek...</span>
       </div>
       <div class="status-row">
-        <span>3. Eksekusi MML (DSP UPEU)</span>
+        <span id="step3Label">3. Eksekusi Cek Volt</span>
         <span id="stStep3" class="badge wait">● Standby</span>
       </div>
     </div>
@@ -564,6 +594,11 @@
     <div class="btn-row">
       <button id="btnCheckVolt" class="btn-primary" disabled>ISI NAMA PIC DULU</button>
       <button id="btnReset" class="btn-reset">Reset</button>
+    </div>
+
+    <div id="mmlPreviewBox" class="mml-preview-box" style="display:none;">
+      <div class="mml-preview-label">Preview Perintah MML</div>
+      <div id="mmlPreviewText" class="mml-preview-text"></div>
     </div>
 
     <div id="resultCard" class="result-card">
@@ -599,7 +634,7 @@
     const ACCOUNT_PIC_KEY = 'app_account_pic_name';
     const ACCOUNT_LOCKED_KEY = 'app_account_pic_locked';
 
-    // Daftar pengecualian: 4 akun ini TIDAK dikunci
+    // Daftar 4 akun prioritas: TIDAK dikunci & boleh melihat perintah MML
     const UNLOCKED_ACCOUNTS = [
       'andreana yp',
       'kurniawan priandono',
@@ -613,6 +648,9 @@
     const picInput = document.getElementById('picInput');
     const picHint = document.getElementById('picHint');
     const siteIdInput = document.getElementById('siteIdInput');
+    const step3Label = document.getElementById('step3Label');
+    const mmlPreviewBox = document.getElementById('mmlPreviewBox');
+    const mmlPreviewText = document.getElementById('mmlPreviewText');
     const btnCheckVolt = document.getElementById('btnCheckVolt');
     const btnReset = document.getElementById('btnReset');
     const btnCopyResult = document.getElementById('btnCopyResult');
@@ -652,6 +690,10 @@
 
     let lockedAccountPic = '';
     let lockedAccountSource = '';
+    let detectedAccountPic = '';
+    let hasNativeStateUpdate = false;
+    let latestNativePic = '';
+    let latestNativeLocked = false;
     let activeReqId = '';
     let activeResetId = '';
     let lastReadyNotifiedId = '';
@@ -669,6 +711,10 @@
     let serverActiveSite = '';
     let serverActiveCmd = '';
     let serverResetting = false;
+
+    function buildMmlCommand() {
+      return 'DSP UPEU';
+    }
 
     function setServerProgress(percent, mode = 'idle') {
       const safePct = Math.max(0, Math.min(100, Math.round(percent)));
@@ -734,13 +780,37 @@
     }
 
     function isUnlockedAccount(name) {
-      return UNLOCKED_ACCOUNTS.includes(String(name || '').trim().toLowerCase());
+      const normalized = String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+      return UNLOCKED_ACCOUNTS.includes(normalized);
     }
 
-    function clearAccountLockStorage() {
+    function isPriorityAccount(name) {
+      return isUnlockedAccount(name);
+    }
+
+    function syncCommandVisibility() {
+      const canSeeCommand = Boolean(detectedAccountPic && isPriorityAccount(detectedAccountPic));
+      if (step3Label) {
+        step3Label.textContent = canSeeCommand ? '3. Eksekusi MML (DSP UPEU)' : '3. Eksekusi Cek Volt';
+      }
+      if (!mmlPreviewBox) return;
+      if (canSeeCommand) {
+        mmlPreviewBox.style.display = 'block';
+        mmlPreviewBox.classList.add('is-visible');
+        if (mmlPreviewText) mmlPreviewText.textContent = buildMmlCommand();
+      } else {
+        mmlPreviewBox.style.display = 'none';
+        mmlPreviewBox.classList.remove('is-visible');
+        if (mmlPreviewText) mmlPreviewText.textContent = '';
+      }
+    }
+
+    function clearAccountLockStorage(keepPicName = false) {
       for (const store of [localStorage, sessionStorage]) {
         try {
-          store.removeItem(ACCOUNT_PIC_KEY);
+          if (!keepPicName) {
+            store.removeItem(ACCOUNT_PIC_KEY);
+          }
           store.setItem(ACCOUNT_LOCKED_KEY, '0');
         } catch (e) {}
       }
@@ -749,9 +819,33 @@
     function resolveAccountPic() {
       let bridgeStateParsed = false;
       let bridgeLocked = false;
+      let bridgeDetectedPic = '';
 
-      // 1. Bridge asli APK Android (window.AndroidBridge.getInitialStateJson)
-      // Tetap jalan walau index.html di file:///android_asset/ dan Cek Volt di GitHub Pages
+      // 1. Update live dari APK Android (onNativeStateUpdate) atau getInitialStateJson()
+      if (hasNativeStateUpdate) {
+        bridgeStateParsed = true;
+        bridgeDetectedPic = latestNativePic;
+        bridgeLocked = latestNativeLocked;
+
+        if (bridgeDetectedPic && bridgeLocked && !isUnlockedAccount(bridgeDetectedPic)) {
+          try {
+            localStorage.setItem(ACCOUNT_PIC_KEY, bridgeDetectedPic);
+            localStorage.setItem(ACCOUNT_LOCKED_KEY, '1');
+          } catch (e) {}
+          return { pic: bridgeDetectedPic, source: 'APK', detectedPic: bridgeDetectedPic };
+        }
+        if (bridgeDetectedPic && isUnlockedAccount(bridgeDetectedPic)) {
+          clearAccountLockStorage(true);
+          try {
+            localStorage.setItem(ACCOUNT_PIC_KEY, bridgeDetectedPic);
+            localStorage.setItem(ACCOUNT_LOCKED_KEY, '0');
+          } catch (e) {}
+          return { pic: '', source: '', detectedPic: bridgeDetectedPic };
+        }
+        clearAccountLockStorage(false);
+        return { pic: '', source: '', detectedPic: bridgeDetectedPic };
+      }
+
       try {
         if (window.AndroidBridge && typeof window.AndroidBridge.getInitialStateJson === 'function') {
           const rawState = window.AndroidBridge.getInitialStateJson();
@@ -759,23 +853,28 @@
             const state = JSON.parse(rawState);
             if (state && typeof state === 'object') {
               bridgeStateParsed = true;
-              const bridgePic = String(state.picName || '').trim();
+              bridgeDetectedPic = String(state.picName || '').trim();
               bridgeLocked = Boolean(state.isLocked || state.isDailyCheckedIn);
-              if (bridgePic && bridgeLocked) {
-                if (isUnlockedAccount(bridgePic)) {
-                  clearAccountLockStorage();
-                  return { pic: '', source: '' };
-                }
-                try {
-                  localStorage.setItem(ACCOUNT_PIC_KEY, bridgePic);
-                  localStorage.setItem(ACCOUNT_LOCKED_KEY, '1');
-                } catch (e) {}
-                return { pic: bridgePic, source: 'APK' };
-              }
             }
           }
         }
       } catch (e) {}
+
+      if (bridgeDetectedPic && bridgeLocked) {
+        if (isUnlockedAccount(bridgeDetectedPic)) {
+          clearAccountLockStorage(true);
+          try {
+            localStorage.setItem(ACCOUNT_PIC_KEY, bridgeDetectedPic);
+            localStorage.setItem(ACCOUNT_LOCKED_KEY, '0');
+          } catch (e) {}
+          return { pic: '', source: '', detectedPic: bridgeDetectedPic };
+        }
+        try {
+          localStorage.setItem(ACCOUNT_PIC_KEY, bridgeDetectedPic);
+          localStorage.setItem(ACCOUNT_LOCKED_KEY, '1');
+        } catch (e) {}
+        return { pic: bridgeDetectedPic, source: 'APK', detectedPic: bridgeDetectedPic };
+      }
 
       // 2. Parameter URL (?pic=...&locked=1/0) dari openVoltFromWeb() di index.html
       try {
@@ -788,17 +887,33 @@
               localStorage.setItem(ACCOUNT_PIC_KEY, urlPic);
               localStorage.setItem(ACCOUNT_LOCKED_KEY, '1');
             } catch (e) {}
-            return { pic: urlPic, source: 'Akun' };
+            return { pic: urlPic, source: 'Akun', detectedPic: urlPic };
           }
-          clearAccountLockStorage();
-          return { pic: '', source: '' };
+          if (urlPic && isUnlockedAccount(urlPic)) {
+            try {
+              localStorage.setItem(ACCOUNT_PIC_KEY, urlPic);
+              localStorage.setItem(ACCOUNT_LOCKED_KEY, '0');
+            } catch (e) {}
+            return { pic: '', source: '', detectedPic: urlPic };
+          }
+          clearAccountLockStorage(false);
+          return { pic: '', source: '', detectedPic: urlPic };
         }
       } catch (e) {}
 
-      // Jika di APK dan status dari AndroidBridge eksplisit belum terkunci, bersihkan sisa cache lama
+      // Jika di APK dan status dari AndroidBridge belum terkunci, tetap simpan detectedPic
+      // untuk pengecekan 4 akun prioritas, sambil bersihkan sisa status lock lama
       if (bridgeStateParsed && !bridgeLocked) {
-        clearAccountLockStorage();
-        return { pic: '', source: '' };
+        if (bridgeDetectedPic && isUnlockedAccount(bridgeDetectedPic)) {
+          clearAccountLockStorage(true);
+          try {
+            localStorage.setItem(ACCOUNT_PIC_KEY, bridgeDetectedPic);
+            localStorage.setItem(ACCOUNT_LOCKED_KEY, '0');
+          } catch (e) {}
+        } else {
+          clearAccountLockStorage(false);
+        }
+        return { pic: '', source: '', detectedPic: bridgeDetectedPic };
       }
 
       // 3. localStorage / sessionStorage (jika index.html & Cek Volt satu domain, mis. GitHub Pages)
@@ -808,15 +923,18 @@
           const isLockedFlag = store.getItem(ACCOUNT_LOCKED_KEY) === '1';
           if (savedPic && isLockedFlag) {
             if (isUnlockedAccount(savedPic)) {
-              clearAccountLockStorage();
-              return { pic: '', source: '' };
+              clearAccountLockStorage(true);
+              return { pic: '', source: '', detectedPic: savedPic };
             }
-            return { pic: savedPic, source: 'Akun' };
+            return { pic: savedPic, source: 'Akun', detectedPic: savedPic };
+          }
+          if (savedPic && isUnlockedAccount(savedPic)) {
+            return { pic: '', source: '', detectedPic: savedPic };
           }
         } catch (e) {}
       }
 
-      return { pic: '', source: '' };
+      return { pic: '', source: '', detectedPic: '' };
     }
 
     function applyPicLockState() {
@@ -824,6 +942,7 @@
       const resolved = resolveAccountPic();
       lockedAccountPic = resolved.pic;
       lockedAccountSource = resolved.source;
+      detectedAccountPic = resolved.detectedPic;
 
       if (lockedAccountPic) {
         picInput.value = lockedAccountPic;
@@ -833,6 +952,7 @@
         try {
           localStorage.setItem('volt_pic_name', lockedAccountPic);
         } catch (e) {}
+        syncCommandVisibility();
         return;
       }
 
@@ -860,6 +980,7 @@
           if (savedPic) picInput.value = savedPic;
         } catch (e) {}
       }
+      syncCommandVisibility();
     }
 
     function getPicName() {
@@ -889,6 +1010,7 @@
 
     function syncCheckButtonState() {
       updatePicHint();
+      syncCommandVisibility();
       if (activeReqId) {
         btnCheckVolt.disabled = true;
         btnCheckVolt.textContent = '⏳ SEDANG MENGECEK...';
@@ -941,16 +1063,11 @@
       if (!('picName' in newState) && !('isLocked' in newState) && !('isDailyCheckedIn' in newState)) {
         return;
       }
-      const pic = String(newState.picName || '').trim();
-      const locked = Boolean(newState.isLocked || newState.isDailyCheckedIn);
-      try {
-        if (pic && locked && !isUnlockedAccount(pic)) {
-          localStorage.setItem(ACCOUNT_PIC_KEY, pic);
-          localStorage.setItem(ACCOUNT_LOCKED_KEY, '1');
-        } else {
-          clearAccountLockStorage();
-        }
-      } catch (e) {}
+      hasNativeStateUpdate = true;
+      latestNativePic = 'picName' in newState ? String(newState.picName || '').trim() : (detectedAccountPic || lockedAccountPic);
+      latestNativeLocked = ('isLocked' in newState || 'isDailyCheckedIn' in newState)
+        ? Boolean(newState.isLocked || newState.isDailyCheckedIn)
+        : Boolean(lockedAccountPic);
       applyPicLockState();
       syncCheckButtonState();
     };
@@ -963,7 +1080,7 @@
       }
     });
 
-    // Pastikan status kunci tetap sinkron saat kembali dari riwayat browser / WebView
+    // Pastikan status kunci & tampilan perintah tetap sinkron saat kembali dari riwayat browser / WebView
     window.addEventListener('pageshow', () => {
       applyPicLockState();
       syncCheckButtonState();
@@ -1150,12 +1267,15 @@
 
       // Ada team lain sedang memakai server (baik DSP UPEU maupun DSP VSWR)
       if (json.busy && json.activeRequestId !== activeReqId) {
+        const canSeeCommand = isPriorityAccount(detectedAccountPic);
         serverBusyByOther = true;
         serverActivePic = json.activePic || 'TEAM LAIN';
         serverActiveSite = json.activeSiteId || '-';
         serverActiveCmd = json.activeCommandType || 'DSP UPEU';
         const sec = Number(json.elapsedSec || 0);
-        const notifMsg = `⚠️ Server sedang dipakai oleh ${serverActivePic} untuk cek ${serverActiveCmd} site ${serverActiveSite} (${sec} dtk). Tunggu selesai agar tidak tabrakan.`;
+        const cmdBannerPart = canSeeCommand ? ` untuk cek ${serverActiveCmd}` : '';
+        const cmdToastPart = canSeeCommand ? ` ${serverActiveCmd}` : '';
+        const notifMsg = `⚠️ Server sedang dipakai oleh ${serverActivePic}${cmdBannerPart} site ${serverActiveSite} (${sec} dtk). Tunggu selesai agar tidak tabrakan.`;
 
         setBadge(stStep2, 'busy', `● Dipakai: ${serverActivePic}`);
         setBanner(readyBanner, '', '');
@@ -1171,7 +1291,7 @@
         const busyKey = `${serverActivePic}|${serverActiveSite}|${serverActiveCmd}`;
         if (busyKey !== lastBusyNotifKey) {
           lastBusyNotifKey = busyKey;
-          showToast('busy', `⚠️ ${serverActivePic} sedang cek ${serverActiveCmd} (${serverActiveSite}). Tunggu selesai.`, 5500);
+          showToast('busy', `⚠️ ${serverActivePic} sedang cek${cmdToastPart} (${serverActiveSite}). Tunggu selesai.`, 5500);
           addLog(`Server sedang dipakai ${serverActivePic} (${serverActiveCmd} • ${serverActiveSite})`, 'warn');
         }
         syncCheckButtonState();
@@ -1269,15 +1389,23 @@
     function showFinalResult(data) {
       stopPolling();
       activeReqId = '';
+      const canSeeCommand = isPriorityAccount(detectedAccountPic);
 
       if (data.ok) {
         finishServerWorkingProgress();
         const voltText = data.voltage || data.result || '-';
+        const rawStatus = String(data.status || (canSeeCommand ? 'NORMAL (DSP UPEU)' : 'NORMAL'));
+        const statusLabel = canSeeCommand
+          ? rawStatus
+          : (rawStatus
+              .replace(/\s*\([^)]*(?:DSP|LST|MML|UPEU|VSWR|ALMAF)[^)]*\)/gi, '')
+              .replace(/\b(?:DSP|LST)\s+[A-Z0-9_]+\b/gi, '')
+              .trim() || 'NORMAL');
         setBadge(stStep2, 'ok', '● Online (PC Siap)');
         setBadge(stStep3, 'ok', '● Sukses');
         resultCard.className = 'result-card success';
         resultHeader.style.color = '#6ee7b7';
-        resultHeader.textContent = `✅ Hasil Cek Volt • ${data.siteId} (${data.status || 'NORMAL (DSP UPEU)'})`;
+        resultHeader.textContent = `✅ Hasil Cek Volt • ${data.siteId} (${statusLabel})`;
         resultVolt.style.display = 'block';
         resultVolt.textContent = voltText;
         resultDetail.textContent = cleanVoltDetail(data.detail) || 'Operasi berhasil.';
@@ -1290,6 +1418,10 @@
         btnCopyResult.style.display = 'none';
         lastCopyText = '';
 
+        const safeBusyMsg = canSeeCommand
+          ? (data.message || 'Server sedang dipakai team lain.')
+          : String(data.message || 'Server sedang dipakai team lain.').replace(/\b(?:DSP|LST)\s+[A-Z0-9_]+\b/gi, 'pengecekan');
+
         if (data.offline) {
           failServerWorkingProgress();
           setBadge(stStep2, 'err', '● Offline (PC Mati)');
@@ -1301,8 +1433,8 @@
           serverBusyByOther = !data.resetting;
           serverResetting = Boolean(data.resetting);
           serverActivePic = activeName;
-          setBanner(busyBanner, 'busy', `⚠️ ${data.message || 'Server sedang dipakai team lain.'}`);
-          showToast('busy', `⚠️ ${data.message || `Server sedang dipakai oleh ${activeName}.`}`, 5000);
+          setBanner(busyBanner, 'busy', `⚠️ ${safeBusyMsg}`);
+          showToast('busy', `⚠️ ${data.message ? safeBusyMsg : `Server sedang dipakai oleh ${activeName}.`}`, 5000);
           startServerWorkingProgress(Math.max(15, currentProgress), 92, 'busy', 750);
         } else if (data.cancelled) {
           failServerWorkingProgress();
@@ -1318,7 +1450,7 @@
           ? `⏳ Server Sedang Dipakai (${data.activePic || 'TEAM LAIN'})`
           : `❌ Gagal: ${data.message || 'Eksekusi gagal'}`;
         resultVolt.style.display = 'none';
-        resultDetail.textContent = cleanVoltDetail(data.detail) || data.message || '';
+        resultDetail.textContent = cleanVoltDetail(data.detail) || (data.busy ? safeBusyMsg : (data.message || ''));
         addLog(`${data.busy ? 'INFO' : 'ERROR'}: ${data.message || 'Eksekusi gagal'}`, data.busy ? 'warn' : 'err');
       }
 
@@ -1444,10 +1576,11 @@
 
     async function runResetAndWaitReady() {
       const pic = getPicName() || 'TEAM / APK';
+      const canSeeCommand = isPriorityAccount(detectedAccountPic);
 
       if (serverBusyByOther && serverActivePic) {
         const confirmReset = confirm(
-          `Server sedang dipakai oleh ${serverActivePic}${serverActiveCmd ? ` untuk ${serverActiveCmd}` : ''}${serverActiveSite ? ` (${serverActiveSite})` : ''}.\nYakin ingin membatalkan & me-refresh tab PC server?`
+          `Server sedang dipakai oleh ${serverActivePic}${(canSeeCommand && serverActiveCmd) ? ` untuk ${serverActiveCmd}` : ''}${serverActiveSite ? ` (${serverActiveSite})` : ''}.\nYakin ingin membatalkan & me-refresh tab PC server?`
         );
         if (!confirmReset) return;
       }
@@ -1608,7 +1741,9 @@
       }
 
       if (serverBusyByOther) {
-        const msg = `⚠️ Server sedang dipakai oleh ${serverActivePic || 'TEAM LAIN'} (${serverActiveCmd || 'MML'}). Tunggu hingga selesai.`;
+        const canSeeCommand = isPriorityAccount(detectedAccountPic);
+        const cmdText = (canSeeCommand && serverActiveCmd) ? ` (${serverActiveCmd})` : '';
+        const msg = `⚠️ Server sedang dipakai oleh ${serverActivePic || 'TEAM LAIN'}${cmdText}. Tunggu hingga selesai.`;
         setBanner(busyBanner, 'busy', msg);
         showToast('busy', msg, 4000);
         return;
@@ -1622,11 +1757,12 @@
       lastCopyText = '';
       logBody.innerHTML = '';
 
+      const mmlCommand = buildMmlCommand();
       const reqId = 'VOLT-' + Date.now() + '-' + Math.floor(Math.random() * 900 + 100);
       activeReqId = reqId;
       startServerWorkingProgress(8, 92, 'working', 600);
       syncCheckButtonState();
-      addLog(`Memulai pengecekan DSP UPEU ${siteId} (${reqId}) • PIC: ${pic}`);
+      addLog(`Memulai pengecekan ${mmlCommand} ${siteId} (${reqId}) • PIC: ${pic}`);
 
       if (hasLocalTampermonkeyBridge()) {
         setBadge(stStep1, 'ok', '● Terhubung');
@@ -1639,7 +1775,7 @@
           pic,
           checkType: 'UPEU',
           commandType: 'DSP UPEU',
-          mmlCommand: 'DSP UPEU'
+          mmlCommand
         };
         document.documentElement.dataset.tmVoltRequest = JSON.stringify(payload);
         window.dispatchEvent(new CustomEvent('TM_CEK_VOLT_RECT', { detail: payload }));
