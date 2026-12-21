@@ -368,17 +368,23 @@
       text-transform: uppercase;
     }
     .mml-preview-input {
+      display: block;
       width: 100%;
+      min-height: 44px;
       background: rgba(255, 255, 255, 0.14);
       border: 1px solid rgba(255, 255, 255, 0.38);
       border-radius: 6px;
-      padding: 6px 8px;
+      padding: 8px;
       font-family: Consolas, 'SFMono-Regular', Menlo, monospace;
       font-size: 12px;
       font-weight: 800;
       color: #ffffff;
-      line-height: 1.4;
+      line-height: 1.45;
       outline: none;
+      resize: vertical;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
     }
     .mml-preview-input::placeholder {
       color: rgba(219, 234, 254, 0.72);
@@ -735,16 +741,15 @@
     </div>
 
     <div class="mml-preview-box">
-      <div class="mml-preview-label">Command MML (Bisa Diedit)</div>
-      <input
+      <div class="mml-preview-label">Command MML (Bisa Diedit • Enter = Baris Baru)</div>
+      <textarea
         id="mmlPreviewInput"
         class="mml-preview-input"
-        type="text"
-        value="ACT CELL:LOCALCELLID=;"
+        rows="2"
         placeholder="ACT CELL:LOCALCELLID=11;"
         spellcheck="false"
         autocomplete="off"
-      />
+      >ACT CELL:LOCALCELLID=;</textarea>
     </div>
 
     <!-- Default kosong, isi Local Cell ID saja -->
@@ -824,14 +829,21 @@
       return `ACT CELL:LOCALCELLID=${localCellId};`;
     }
 
+    function autoResizeMmlInput() {
+      mmlPreviewInput.style.height = 'auto';
+      mmlPreviewInput.style.height = `${Math.max(44, mmlPreviewInput.scrollHeight + 2)}px`;
+    }
+
     function updateMmlPreview() {
       mmlPreviewInput.value = buildMmlCommand();
+      autoResizeMmlInput();
     }
 
     localCellIdInput.addEventListener('input', updateMmlPreview);
     mmlPreviewInput.addEventListener('input', () => {
       const match = mmlPreviewInput.value.match(/LOCALCELLID\s*=\s*(\d+)/i);
       localCellIdInput.value = match ? match[1] : '';
+      autoResizeMmlInput();
     });
     updateMmlPreview();
 
@@ -886,7 +898,7 @@
       syncCheckButtonState();
     });
 
-    [siteIdInput, localCellIdInput, mmlPreviewInput].forEach((el) => {
+    [siteIdInput, localCellIdInput].forEach((el) => {
       el.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !btnRunActCell.disabled) {
           btnRunActCell.click();
@@ -1747,7 +1759,7 @@
       const reqId = 'ACTCELL-' + Date.now() + '-' + Math.floor(Math.random() * 900 + 100);
       activeReqId = reqId;
       syncCheckButtonState();
-      addLog(`Memulai ${mmlCommand} di ${siteId} (${reqId}) • PIC: ${pic}`);
+      addLog(`Memulai ${mmlCommand.replace(/\s*\r?\n\s*/g, ' | ')} di ${siteId} (${reqId}) • PIC: ${pic}`);
 
       if (hasLocalTampermonkeyBridge()) {
         setBadge(stStep1, 'ok', '● Terhubung');
