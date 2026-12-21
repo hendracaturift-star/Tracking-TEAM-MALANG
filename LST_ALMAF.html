@@ -360,12 +360,16 @@
     }
 
     .mml-preview-box {
+      display: none;
       background: #0066ff;
       border: 1px solid #38bdf8;
       border-radius: 10px;
       padding: 9px 12px;
       margin-bottom: 12px;
       box-shadow: 0 4px 14px rgba(0, 102, 255, 0.35);
+    }
+    .mml-preview-box.is-visible {
+      display: block;
     }
     .mml-preview-label {
       font-size: 10px;
@@ -706,9 +710,9 @@
       <button id="btnReset" class="btn-reset">Reset</button>
     </div>
 
-    <div class="mml-preview-box">
+    <div id="mmlPreviewBox" class="mml-preview-box" style="display:none;">
       <div class="mml-preview-label">Preview Perintah MML</div>
-      <div id="mmlPreviewText" class="mml-preview-text">LST ALMAF:;</div>
+      <div id="mmlPreviewText" class="mml-preview-text"></div>
     </div>
 
     <div id="resultCard" class="result-card">
@@ -744,7 +748,7 @@
     const ACCOUNT_PIC_KEY = 'app_account_pic_name';
     const ACCOUNT_LOCKED_KEY = 'app_account_pic_locked';
 
-    // Daftar pengecualian: 4 akun ini TIDAK dikunci
+    // Daftar 4 akun prioritas: TIDAK dikunci & boleh melihat Preview Perintah MML
     const UNLOCKED_ACCOUNTS = [
       'andreana yp',
       'kurniawan priandono',
@@ -758,6 +762,7 @@
     const picInput = document.getElementById('picInput');
     const picHint = document.getElementById('picHint');
     const siteIdInput = document.getElementById('siteIdInput');
+    const mmlPreviewBox = document.getElementById('mmlPreviewBox');
     const mmlPreviewText = document.getElementById('mmlPreviewText');
     const btnCheckAlmaf = document.getElementById('btnCheckAlmaf');
     const btnReset = document.getElementById('btnReset');
@@ -798,6 +803,10 @@
 
     let lockedAccountPic = '';
     let lockedAccountSource = '';
+    let detectedAccountPic = '';
+    let hasNativeStateUpdate = false;
+    let latestNativePic = '';
+    let latestNativeLocked = false;
     let activeReqId = '';
     let activeResetId = '';
     let lastReadyNotifiedId = '';
@@ -889,16 +898,35 @@
       return 'LST ALMAF:;';
     }
 
-    mmlPreviewText.textContent = buildMmlCommand();
-
     function isUnlockedAccount(name) {
-      return UNLOCKED_ACCOUNTS.includes(String(name || '').trim().toLowerCase());
+      const normalized = String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+      return UNLOCKED_ACCOUNTS.includes(normalized);
     }
 
-    function clearAccountLockStorage() {
+    function isPriorityAccount(name) {
+      return isUnlockedAccount(name);
+    }
+
+    function syncMmlPreviewVisibility() {
+      if (!mmlPreviewBox) return;
+      const canSeePreview = Boolean(detectedAccountPic && isPriorityAccount(detectedAccountPic));
+      if (canSeePreview) {
+        mmlPreviewBox.style.display = 'block';
+        mmlPreviewBox.classList.add('is-visible');
+        if (mmlPreviewText) mmlPreviewText.textContent = buildMmlCommand();
+      } else {
+        mmlPreviewBox.style.display = 'none';
+        mmlPreviewBox.classList.remove('is-visible');
+        if (mmlPreviewText) mmlPreviewText.textContent = '';
+      }
+    }
+
+    function clearAccountLockStorage(keepPicName = false) {
       for (const store of [localStorage, sessionStorage]) {
         try {
-          store.removeItem(ACCOUNT_PIC_KEY);
+          if (!keepPicName) {
+            store.removeItem(ACCOUNT_PIC_KEY);
+          }
           store.setItem(ACCOUNT_LOCKED_KEY, '0');
         } catch (e) {}
       }
@@ -907,9 +935,25 @@
     function resolveAccountPic() {
       let bridgeStateParsed = false;
       let bridgeLocked = false;
+      let bridgeDetectedPic = '';
 
-      // 1. Bridge asli APK Android (window.AndroidBridge.getInitialStateJson)
-      // Tetap jalan walau index.html di file:///android_asset/ dan halaman ini di GitHub Pages
+      // 1. Update live dari APK Android (onNativeStateUpdate) atau getInitialStateJson()
+      if (hasNativeStateUpdate) {
+        bridgeStateParsed = true;
+        bridgeDetectedPic = latestNativePic;
+        bridgeLocked = latestNativeLocked;
+
+        if (bridgeDetectedPic && bridgeLocked && !isUnlockedAccount(bridgeDetectedPic)) {
+          try {
+            localStorage.setItem(ACCOUNT_PIC_KEY, bridgeDetectedPic);
+            localStorage.setItem(ACCOUNT_LOCKED_KEY, '1');
+          } catch (e) {}
+          return { pic: bridgeDetectedPic, source: 'APK', detectedPic: bridgeDetectedPic };
+        }
+        clearAccountLockStorage(isUnlockedAccount(bridgeDetectedPic));
+        return { pic: '', source: '', detectedPic: bridgeDetectedPic };
+      }
+
       try {
         if (window.AndroidBridge && typeof window.AndroidBridge.getInitialStateJson === 'function') {
           const rawState = window.AndroidBridge.getInitialStateJson();
@@ -917,23 +961,24 @@
             const state = JSON.parse(rawState);
             if (state && typeof state === 'object') {
               bridgeStateParsed = true;
-              const bridgePic = String(state.picName || '').trim();
+              bridgeDetectedPic = String(state.picName || '').trim();
               bridgeLocked = Boolean(state.isLocked || state.isDailyCheckedIn);
-              if (bridgePic && bridgeLocked) {
-                if (isUnlockedAccount(bridgePic)) {
-                  clearAccountLockStorage();
-                  return { pic: '', source: '' };
-                }
-                try {
-                  localStorage.setItem(ACCOUNT_PIC_KEY, bridgePic);
-                  localStorage.setItem(ACCOUNT_LOCKED_KEY, '1');
-                } catch (e) {}
-                return { pic: bridgePic, source: 'APK' };
-              }
             }
           }
         }
       } catch (e) {}
+
+      if (bridgeDetectedPic && bridgeLocked) {
+        if (isUnlockedAccount(bridgeDetectedPic)) {
+          clearAccountLockStorage(true);
+          return { pic: '', source: '', detectedPic: bridgeDetectedPic };
+        }
+        try {
+          localStorage.setItem(ACCOUNT_PIC_KEY, bridgeDetectedPic);
+          localStorage.setItem(ACCOUNT_LOCKED_KEY, '1');
+        } catch (e) {}
+        return { pic: bridgeDetectedPic, source: 'APK', detectedPic: bridgeDetectedPic };
+      }
 
       // 2. Parameter URL (?pic=...&locked=1/0) dari index.html
       try {
@@ -946,17 +991,25 @@
               localStorage.setItem(ACCOUNT_PIC_KEY, urlPic);
               localStorage.setItem(ACCOUNT_LOCKED_KEY, '1');
             } catch (e) {}
-            return { pic: urlPic, source: 'Akun' };
+            return { pic: urlPic, source: 'Akun', detectedPic: urlPic };
           }
-          clearAccountLockStorage();
-          return { pic: '', source: '' };
+          if (urlPic && isUnlockedAccount(urlPic)) {
+            try {
+              localStorage.setItem(ACCOUNT_PIC_KEY, urlPic);
+              localStorage.setItem(ACCOUNT_LOCKED_KEY, '0');
+            } catch (e) {}
+            return { pic: '', source: '', detectedPic: urlPic };
+          }
+          clearAccountLockStorage(false);
+          return { pic: '', source: '', detectedPic: urlPic };
         }
       } catch (e) {}
 
-      // Jika di APK dan status dari AndroidBridge eksplisit belum terkunci, bersihkan sisa cache lama
+      // Jika di APK dan status dari AndroidBridge belum terkunci, tetap simpan detectedPic
+      // untuk pengecekan 4 akun prioritas, sambil bersihkan sisa status lock lama
       if (bridgeStateParsed && !bridgeLocked) {
-        clearAccountLockStorage();
-        return { pic: '', source: '' };
+        clearAccountLockStorage(isUnlockedAccount(bridgeDetectedPic));
+        return { pic: '', source: '', detectedPic: bridgeDetectedPic };
       }
 
       // 3. localStorage / sessionStorage (jika index.html & halaman ini satu domain, mis. GitHub Pages)
@@ -966,15 +1019,18 @@
           const isLockedFlag = store.getItem(ACCOUNT_LOCKED_KEY) === '1';
           if (savedPic && isLockedFlag) {
             if (isUnlockedAccount(savedPic)) {
-              clearAccountLockStorage();
-              return { pic: '', source: '' };
+              clearAccountLockStorage(true);
+              return { pic: '', source: '', detectedPic: savedPic };
             }
-            return { pic: savedPic, source: 'Akun' };
+            return { pic: savedPic, source: 'Akun', detectedPic: savedPic };
+          }
+          if (savedPic && isUnlockedAccount(savedPic)) {
+            return { pic: '', source: '', detectedPic: savedPic };
           }
         } catch (e) {}
       }
 
-      return { pic: '', source: '' };
+      return { pic: '', source: '', detectedPic: '' };
     }
 
     function applyPicLockState() {
@@ -982,6 +1038,7 @@
       const resolved = resolveAccountPic();
       lockedAccountPic = resolved.pic;
       lockedAccountSource = resolved.source;
+      detectedAccountPic = resolved.detectedPic;
 
       if (lockedAccountPic) {
         picInput.value = lockedAccountPic;
@@ -991,6 +1048,7 @@
         try {
           localStorage.setItem('volt_pic_name', lockedAccountPic);
         } catch (e) {}
+        syncMmlPreviewVisibility();
         return;
       }
 
@@ -1018,6 +1076,7 @@
           if (savedPic) picInput.value = savedPic;
         } catch (e) {}
       }
+      syncMmlPreviewVisibility();
     }
 
     function getPicName() {
@@ -1047,6 +1106,7 @@
 
     function syncCheckButtonState() {
       updatePicHint();
+      syncMmlPreviewVisibility();
       if (activeReqId) {
         btnCheckAlmaf.disabled = true;
         btnCheckAlmaf.textContent = '⏳ SEDANG MENGECEK...';
@@ -1068,7 +1128,7 @@
         return;
       }
       btnCheckAlmaf.disabled = false;
-      btnCheckAlmaf.textContent = '🚀 JALANKAN LST ALMAF';
+      btnCheckAlmaf.textContent = '🚀 JALANKAN CHECK';
     }
 
     applyPicLockState();
@@ -1099,16 +1159,11 @@
       if (!('picName' in newState) && !('isLocked' in newState) && !('isDailyCheckedIn' in newState)) {
         return;
       }
-      const pic = String(newState.picName || '').trim();
-      const locked = Boolean(newState.isLocked || newState.isDailyCheckedIn);
-      try {
-        if (pic && locked && !isUnlockedAccount(pic)) {
-          localStorage.setItem(ACCOUNT_PIC_KEY, pic);
-          localStorage.setItem(ACCOUNT_LOCKED_KEY, '1');
-        } else {
-          clearAccountLockStorage();
-        }
-      } catch (e) {}
+      hasNativeStateUpdate = true;
+      latestNativePic = 'picName' in newState ? String(newState.picName || '').trim() : (detectedAccountPic || lockedAccountPic);
+      latestNativeLocked = ('isLocked' in newState || 'isDailyCheckedIn' in newState)
+        ? Boolean(newState.isLocked || newState.isDailyCheckedIn)
+        : Boolean(lockedAccountPic);
       applyPicLockState();
       syncCheckButtonState();
     };
@@ -1121,7 +1176,7 @@
       }
     });
 
-    // Pastikan status kunci tetap sinkron saat kembali dari riwayat browser / WebView
+    // Pastikan status kunci & preview tetap sinkron saat kembali dari riwayat browser / WebView
     window.addEventListener('pageshow', () => {
       applyPicLockState();
       syncCheckButtonState();
@@ -1677,7 +1732,7 @@
           setBadge(stStep3, 'ok', '● Sukses');
           resultCard.className = 'result-card success';
           resultHeader.style.color = '#6ee7b7';
-          resultHeader.textContent = `✅ Hasil LST ALMAF • ${data.siteId} (${data.status || 'SELESAI'})`;
+          resultHeader.textContent = `✅ Hasil LIST ALARM • ${data.siteId} (${data.status || 'SELESAI'})`;
           resultList.style.display = 'none';
           resultDetail.style.display = 'block';
           resultDetail.textContent = outText;
